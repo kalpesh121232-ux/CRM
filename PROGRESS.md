@@ -28,7 +28,12 @@
 
 - **Done:** added General Chat and one-to-one private conversations, server-enforced member-only history and downloads, validated private image/PDF/Office attachments, delivery/read receipts, persisted per-user notifications and unread counts, a live company feed, responsive UI, and JWT-authenticated STOMP user queues. Updates are published after transaction commit.
 - **Tested:** Java 21 `mvn verify` against MySQL 8 passed (27 tests total), including private access denial, receipts/unread counts, attachment signature/download permissions, feed authorization, and two live websocket clients where an unrelated third client receives no private event. Frontend typecheck and production build passed; lint passed with the existing AuthContext Fast Refresh warning.
-- **Remaining:** Phases 6–9. Hosted GitHub Actions has not yet been observed.
+
+## Phase 6 — Projects, tasks, daily reports, and scope enforcement
+
+- **Done:** added project and module management, scoped project visibility, member-assigned tasks, task status and comments, daily reports with blockers and next plans, project/task/report attachments, and private file downloads. Admins, project managers, team leaders, and employees see only the projects and records their role permits; employees can update only their assigned tasks and see only their own reports.
+- **Tested:** Java 21 `mvn verify` against local MySQL 8 passed (29 tests total), including project/task/report scope, unauthorized assignees and outsiders, status changes, duplicate daily reports, attachment access, and manager-only project creation. Frontend typecheck, lint, and production build passed; lint reports the existing AuthContext Fast Refresh warning.
+- **Remaining:** Phases 7–9. Hosted GitHub Actions has not yet been observed.
 
 ## Remaining phases
 
@@ -38,7 +43,7 @@
 | 3 | Attendance, calendar, policy, schedulers, and dashboards | Done; tested locally |
 | 4 | Leave policy, balances, applications, and approvals | Done; tested locally |
 | 5 | Messaging, notifications, feed, and real-time events | Done; tested locally |
-| 6 | Projects, tasks, daily reports, and scope enforcement | Not started |
-| 7 | Complaints, performance, hiring, onboarding, and uploads | Not started |
+| 6 | Projects, tasks, daily reports, and scope enforcement | Done; tested locally |
+| 7 | Complaints, performance, hiring, onboarding, and uploads | In progress |
 | 8 | Accounts and Executive Collection | Not started |
 | 9 | Security review, full testing, operations/deployment docs | Not started; AWS deployment excluded |

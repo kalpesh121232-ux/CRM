@@ -76,4 +76,25 @@ Paid leave must start in the future; sick leave may start today. Overlapping pen
 
 Messages support images and PDF/Office files up to 5 MB, checked by extension, MIME type, and file signature; files use random names outside the web root. Private conversations are participant-only on both the API and downloads. Delivery/read receipts and unread counts are persisted. STOMP connects at `/ws` using a `Bearer` access token in the CONNECT `Authorization` header. Only `/user/queue/messages`, `/user/queue/notifications`, and `/user/queue/feed` subscriptions are accepted; events are emitted after database commit. Clients refetch persisted records after reconnect.
 
+## Projects, tasks, reports, and files
+
+| Method | Route | Access |
+|---|---|---|
+| GET | `/api/projects` | Authenticated; Admin sees all, other roles see assigned projects |
+| POST | `/api/projects` | Admin or Project Manager |
+| GET | `/api/projects/{projectId}` | Project members and assigned leads/managers |
+| PUT | `/api/projects/{projectId}/status` | Admin, assigned Project Manager, or assigned Team Leader |
+| PUT | `/api/projects/{projectId}/modules/{moduleId}/status` | Admin, assigned Project Manager, or assigned Team Leader |
+| GET | `/api/tasks?projectId=...` | Project scope; employees see only assigned tasks |
+| POST | `/api/tasks` | Admin, assigned Project Manager, or assigned Team Leader; assignee must be a project member |
+| PUT | `/api/tasks/{taskId}/status` | Project managers/leaders or the assigned employee |
+| GET/POST | `/api/tasks/{taskId}/comments` | Project scope; employees must be assigned to the task |
+| GET/POST | `/api/daily-reports?projectId=...` | Project scope; employees see only their own reports |
+| GET/POST | `/api/projects/{projectId}/files` | Project scope; uploads by project managers/leaders |
+| GET/POST | `/api/tasks/{taskId}/files` | Project scope; uploads by project managers/leaders or task assignee |
+| GET/POST | `/api/daily-reports/{reportId}/files` | Project scope; upload by report owner |
+| GET | `/api/files/{fileId}` | Project/task/report scope; private, non-cacheable download |
+
+Project, task, and daily-report files are limited to 5 MB, signature-checked, and stored outside the web root using random names. Employees can report only on projects they belong to; duplicate reports for the same project and date are rejected.
+
 Database changes belong in versioned Flyway migrations under `backend/src/main/resources/db/migration`. Never use Hibernate schema generation to update the database.
