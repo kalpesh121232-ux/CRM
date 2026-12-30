@@ -72,7 +72,9 @@ export function DashboardPage() {
   }, []);
 
   if (loading) return <StatusState loading />;
-  if (error || !data) return <StatusState message={error ? `${error}. Start the CRM server to load live records. No sample records are shown in this preview.` : undefined} onRetry={() => void load()} />;
+  if (error || !data) {
+    return <StatusState message={error ? `${error}. Start the CRM server to load live records. No sample records are shown in this preview.` : undefined} onRetry={() => void load()} />;
+  }
 
   const { attendance, workforce, feed } = data;
   const liveSeconds = attendance.regularSecondsToday + (attendance.checkedIn && attendance.startedAt ? Math.floor((now - new Date(attendance.startedAt).getTime()) / 1000) : 0);

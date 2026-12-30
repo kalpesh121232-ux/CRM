@@ -25,7 +25,7 @@ export function SetupPage() {
       await signIn(form.username, form.password);
       navigate('/', { replace: true });
     } catch (cause) {
-      setError(cause instanceof TypeError ? 'Cannot connect to server' : cause instanceof Error ? cause.message : 'Setup failed');
+      setError(cause instanceof Error ? cause.message : 'Setup failed');
     } finally {
       setLoading(false);
     }
@@ -70,7 +70,7 @@ export function SetupPage() {
                 <input type="email" value={form.email} onChange={(event) => update('email', event.target.value)} required />
               </label>
               <label className="setup-wide">
-                Password (minimum 12 characters)
+                Password
                 <input type="password" value={form.password} onChange={(event) => update('password', event.target.value)} minLength={12} required />
               </label>
             </div>

@@ -28,7 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setToken(response.accessToken);
       setUser(response.user);
     } catch (cause) {
-      const message = cause instanceof TypeError ? 'Cannot connect to server' : cause instanceof Error ? cause.message : 'Sign in failed';
+      const message = cause instanceof Error ? cause.message : 'Sign in failed';
       setError(message);
       throw cause;
     } finally {
@@ -41,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         await api.logout(token);
       } catch {
-        // clear the local session even when the server is unreachable
+        // Clear the in-memory session if the server is unavailable.
       }
     }
     setToken(null);
