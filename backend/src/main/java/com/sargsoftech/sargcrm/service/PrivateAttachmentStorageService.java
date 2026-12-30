@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.UUID;
 
 @Service
-public class PrivateMessageStorageService {
+public class PrivateAttachmentStorageService {
 
     private static final long MAX_SIZE = 5 * 1024 * 1024;
     private static final Map<String, String> TYPES = Map.ofEntries(
@@ -33,7 +33,7 @@ public class PrivateMessageStorageService {
 
     private final Path root;
 
-    public PrivateMessageStorageService(@Value("${app.upload-dir}") String uploadDirectory) {
+    public PrivateAttachmentStorageService(@Value("${app.upload-dir}") String uploadDirectory) {
         root = Path.of(uploadDirectory).toAbsolutePath().normalize();
     }
 

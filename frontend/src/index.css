@@ -107,6 +107,39 @@ a { text-decoration: none; color: inherit; }
 .attachment-picker { display: grid; place-items: center; width: 38px; min-width: 38px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); cursor: pointer; }
 .attachment-picker input { display: none; }
 .attachment-link { display: inline-flex; align-items: center; gap: 5px; padding: 5px 0; border: 0; color: inherit; background: transparent; font-size: 11px; text-decoration: underline; }
+.project-select-label, .project-form label, .task-create-form label, .daily-report-form label { display: grid; gap: 6px; color: var(--muted); font-size: 11px; }
+.project-select-label select, .project-form input, .project-form select, .project-form textarea, .task-create-form input, .task-create-form select, .task-create-form textarea, .daily-report-form input, .daily-report-form textarea { width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px; color: var(--ink); background: #fff; font: inherit; }
+.project-form, .task-create-form, .daily-report-form { display: grid; gap: 13px; }
+.project-form h2, .task-create-form h2 { display: flex; align-items: center; gap: 7px; }
+.project-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.project-summary { display: grid; gap: 12px; }
+.project-summary h2 { margin: 6px 0; }
+.project-summary p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.project-summary-stats, .project-module-list { display: flex; flex-wrap: wrap; gap: 9px; }
+.project-summary-stats span, .project-module-list span { padding: 8px 11px; border-radius: 9px; color: #5b5f7c; background: #f3f3fb; font-size: 10px; }
+.project-status-control { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
+.project-status-control select, .project-module-list select { padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; color: #5b5f7c; background: #fff; font: inherit; }
+.project-summary-stats b { color: var(--ink); font-size: 13px; }
+.task-create-form { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+.task-create-form h2 { grid-column: 1 / -1; }
+.task-create-form button { justify-self: start; }
+.task-title-button { padding: 0; border: 0; color: var(--violet); background: none; font-weight: 700; text-align: left; }
+.data-table td small { display: block; max-width: 280px; margin-top: 4px; color: var(--muted); white-space: pre-wrap; }
+.task-panel .data-table select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.task-comments article { padding: 9px 0; border-bottom: 1px solid var(--line); }
+.task-comments article p { margin: 5px 0; font-size: 12px; white-space: pre-wrap; }
+.task-comments article small { color: var(--muted); font-size: 10px; }
+.comment-compose { display: flex; gap: 8px; margin-top: 12px; }
+.comment-compose input { flex: 1; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 9px; }
+.project-files { display: grid; gap: 10px; }
+.file-upload-button { display: inline-flex; align-items: center; width: fit-content; padding: 8px 11px; border: 1px solid var(--line); border-radius: 9px; color: #5b5f7c; background: #fff; cursor: pointer; font-size: 11px; }
+.file-upload-button input { display: none; }
+.file-upload-button.compact { padding: 5px 8px; margin-left: 5px; }
+.project-file-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.project-file-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 11px; }
+.project-file-list li small { display: block; margin-top: 3px; color: var(--muted); font-size: 9px; }
+.report-files { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.report-files h3 { font: 700 12px 'Manrope', sans-serif; }
 
 /* ---------- shared ---------- */
 .page-stack { display: grid; gap: 20px; animation: fade-in .3s ease; }
@@ -326,6 +359,7 @@ a { text-decoration: none; color: inherit; }
   .attendance-hero, .dashboard-grid, .module-content-grid { grid-template-columns: 1fr; }
   .messages-layout { grid-template-columns: 1fr; }
   .message-new { flex-wrap: wrap; }
+  .project-form-grid, .task-create-form { grid-template-columns: 1fr; }
   .stat-grid { grid-template-columns: repeat(2, 1fr); }
   .page-content { padding: 24px; }
   .topbar { padding: 0 24px; }

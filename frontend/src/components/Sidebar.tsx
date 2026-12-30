@@ -23,7 +23,7 @@ const navigation: NavigationItem[] = [
   { label: 'My attendance', path: '/attendance', icon: Clock, roles: ALL_ROLES },
   { label: 'Attendance overview', path: '/attendance-overview', icon: UsersRound, roles: ['ADMIN', 'HR'] },
   { label: 'Office calendar', path: '/calendar', icon: CalendarDays, roles: ['ADMIN', 'HR'] },
-  { label: 'Tasks & reports', path: '/tasks', icon: ListChecks, roles: ALL_ROLES },
+  { label: 'Tasks & reports', path: '/tasks', icon: ListChecks, roles: ['ADMIN', 'PROJECT_MANAGER', 'TEAM_LEADER', 'EMPLOYEE'] },
   { label: 'Performance', path: '/performance', icon: TrendingUp, roles: ['ADMIN', 'HR', 'PROJECT_MANAGER', 'TEAM_LEADER'] },
   { label: 'Accounts', path: '/accounts', icon: Wallet, roles: ['ADMIN'] },
   { label: 'Executive collection', path: '/collection', icon: HandCoins, roles: ['ADMIN'] },

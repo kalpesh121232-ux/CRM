@@ -1,4 +1,4 @@
-import type { AttendanceHistory, AttendancePolicy, AttendanceReview, AttendanceSummary, AttendanceTeamMember, AuthResponse, CalendarDay, ChatMessage, ConversationSummary, DashboardData, DirectoryUser, FeedRecord, LeaveBalance, LeavePolicy, LeaveRequestRecord, LeaveStatus, LeaveType, NotificationItem, SetupPayload, UnreadCounts, UserCreatePayload, UserProfile, UserUpdatePayload } from '../types';
+import type { AttendanceHistory, AttendancePolicy, AttendanceReview, AttendanceSummary, AttendanceTeamMember, AuthResponse, CalendarDay, ChatMessage, ConversationSummary, DailyReport, DashboardData, DirectoryUser, FeedRecord, LeaveBalance, LeavePolicy, LeaveRequestRecord, LeaveStatus, LeaveType, NotificationItem, ProjectFile, ProjectRecord, SetupPayload, TaskComment, TaskRecord, UnreadCounts, UserCreatePayload, UserProfile, UserUpdatePayload } from '../types';
 
 export type ApiError = Error & { status?: number };
 
@@ -145,7 +145,68 @@ export const api = {
   ) => request<FeedRecord>('/feed', token, { method: 'POST', body: JSON.stringify(payload) }),
   deleteFeed: (token: string, id: string) =>
     request<void>(`/feed/${encodeURIComponent(id)}`, token, { method: 'DELETE' }),
+  projects: (token: string) => request<ProjectRecord[]>('/projects', token),
+  createProject: (token: string, payload: {
+    name: string; client: string; projectManagerId?: string; teamLeaderId: string;
+    startDate: string; endDate?: string; description: string; requirements: string;
+    memberIds: string[]; modules: string[];
+  }) => request<ProjectRecord>('/projects', token, { method: 'POST', body: JSON.stringify(payload) }),
+  updateProjectStatus: (token: string, projectId: string, status: ProjectRecord['status']) =>
+    request<ProjectRecord>(`/projects/${encodeURIComponent(projectId)}/status`, token, {
+      method: 'PUT', body: JSON.stringify({ status }),
+    }),
+  updateProjectModuleStatus: (
+    token: string,
+    projectId: string,
+    moduleId: string,
+    status: ProjectRecord['modules'][number]['status']
+  ) => request<ProjectRecord['modules'][number]>(
+    `/projects/${encodeURIComponent(projectId)}/modules/${encodeURIComponent(moduleId)}/status`,
+    token,
+    { method: 'PUT', body: JSON.stringify({ status }) },
+  ),
+  projectTasks: (token: string, projectId?: string) =>
+    request<TaskRecord[]>(`/tasks${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''}`, token),
+  createTask: (token: string, payload: {
+    projectId: string; assigneeId: string; title: string; priority: string;
+    dueDate?: string; description?: string;
+  }) => request<TaskRecord>('/tasks', token, { method: 'POST', body: JSON.stringify(payload) }),
+  updateTaskStatus: (token: string, taskId: string, status: TaskRecord['status']) =>
+    request<TaskRecord>(`/tasks/${encodeURIComponent(taskId)}/status`, token, {
+      method: 'PUT', body: JSON.stringify({ status }),
+    }),
+  taskComments: (token: string, taskId: string) =>
+    request<TaskComment[]>(`/tasks/${encodeURIComponent(taskId)}/comments`, token),
+  addTaskComment: (token: string, taskId: string, body: string) =>
+    request<TaskComment>(`/tasks/${encodeURIComponent(taskId)}/comments`, token, {
+      method: 'POST', body: JSON.stringify({ body }),
+    }),
+  dailyReports: (token: string, projectId?: string) =>
+    request<DailyReport[]>(`/daily-reports${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''}`, token),
+  createDailyReport: (token: string, payload: {
+    projectId: string; reportDate: string; workDone: string; hours: number; blockers: string; nextPlan: string;
+  }) => request<DailyReport>('/daily-reports', token, { method: 'POST', body: JSON.stringify(payload) }),
+  projectFiles: (token: string, projectId: string) =>
+    request<ProjectFile[]>(`/projects/${encodeURIComponent(projectId)}/files`, token),
+  uploadProjectFile: (token: string, projectId: string, file: File) =>
+    uploadFile(`/projects/${encodeURIComponent(projectId)}/files`, token, file),
+  taskFiles: (token: string, taskId: string) =>
+    request<ProjectFile[]>(`/tasks/${encodeURIComponent(taskId)}/files`, token),
+  uploadTaskFile: (token: string, taskId: string, file: File) =>
+    uploadFile(`/tasks/${encodeURIComponent(taskId)}/files`, token, file),
+  reportFiles: (token: string, reportId: string) =>
+    request<ProjectFile[]>(`/daily-reports/${encodeURIComponent(reportId)}/files`, token),
+  uploadReportFile: (token: string, reportId: string, file: File) =>
+    uploadFile(`/daily-reports/${encodeURIComponent(reportId)}/files`, token, file),
+  projectFile: (token: string, fileId: string) =>
+    download(`/files/${encodeURIComponent(fileId)}`, token),
 };
+
+function uploadFile(path: string, token: string, file: File): Promise<ProjectFile> {
+  const form = new FormData();
+  form.append('file', file);
+  return request<ProjectFile>(path, token, { method: 'POST', body: form });
+}
 
 async function download(path: string, token: string, accept = 'application/octet-stream'): Promise<Blob> {
   const response = await fetch(`${apiBaseUrl}${path}`, {

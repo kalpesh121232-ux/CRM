@@ -9,7 +9,7 @@ import com.sargsoftech.sargcrm.repository.UserAccountRepository;
 import com.sargsoftech.sargcrm.security.JwtTokenService;
 import com.sargsoftech.sargcrm.security.UserPrincipal;
 import com.sargsoftech.sargcrm.service.CommunicationService;
-import com.sargsoftech.sargcrm.service.PrivateMessageStorageService;
+import com.sargsoftech.sargcrm.service.PrivateAttachmentStorageService;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,7 +57,7 @@ class CommunicationIntegrationTest {
     private ObjectMapper objectMapper;
 
     @Autowired
-    private PrivateMessageStorageService fileStorage;
+    private PrivateAttachmentStorageService fileStorage;
 
     @LocalServerPort
     private int port;

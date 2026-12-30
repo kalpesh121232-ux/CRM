@@ -192,6 +192,72 @@ export interface DirectoryUser {
   role: Role;
 }
 
+export interface ProjectRecord {
+  id: string;
+  name: string;
+  client: string;
+  projectManagerId: string | null;
+  projectManagerName: string | null;
+  teamLeaderId: string;
+  teamLeaderName: string;
+  startDate: string;
+  endDate: string | null;
+  description: string;
+  requirements: string;
+  status: 'ONGOING' | 'COMPLETED' | 'ON_HOLD';
+  taskCount: number;
+  completedTasks: number;
+  members: Array<{ userId: string; displayName: string; role: Role; memberRole: string }>;
+  modules: Array<{ id: string; name: string; description: string; status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' }>;
+}
+
+export interface TaskRecord {
+  id: string;
+  projectId: string;
+  projectName: string;
+  assigneeId: string;
+  assigneeName: string;
+  title: string;
+  priority: string;
+  dueDate: string | null;
+  description: string;
+  status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TaskComment {
+  id: string;
+  authorId: string;
+  authorName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface DailyReport {
+  id: string;
+  projectId: string;
+  projectName: string;
+  userId: string;
+  userName: string;
+  reportDate: string;
+  workDone: string;
+  hours: number;
+  blockers: string;
+  nextPlan: string;
+  createdAt: string;
+}
+
+export interface ProjectFile {
+  id: string;
+  originalFilename: string;
+  contentType: string;
+  fileSize: number;
+  uploadedByName: string;
+  createdAt: string;
+  targetType: 'PROJECT' | 'TASK' | 'DAILY_REPORT';
+}
+
 export interface DashboardData {
   greeting: string;
   attendance: AttendanceSummary;

@@ -30,12 +30,12 @@ public class CommunicationService {
 
     private final JdbcTemplate jdbc;
     private final SimpMessagingTemplate messaging;
-    private final PrivateMessageStorageService fileStorage;
+    private final PrivateAttachmentStorageService fileStorage;
 
     public CommunicationService(
             JdbcTemplate jdbc,
             SimpMessagingTemplate messaging,
-            PrivateMessageStorageService fileStorage
+            PrivateAttachmentStorageService fileStorage
     ) {
         this.jdbc = jdbc;
         this.messaging = messaging;
@@ -155,7 +155,7 @@ public class CommunicationService {
         jdbc.update("INSERT INTO messages (id, conversation_id, sender_id, body) VALUES (?, ?, ?, ?)",
                 messageId, conversationId, actor.id(), cleanBody);
         if (attachment != null && !attachment.isEmpty()) {
-            PrivateMessageStorageService.StoredFile stored = fileStorage.store(attachment);
+            PrivateAttachmentStorageService.StoredFile stored = fileStorage.store(attachment);
             registerRollbackCleanup(stored.storedName());
             jdbc.update("""
                     INSERT INTO message_attachments
