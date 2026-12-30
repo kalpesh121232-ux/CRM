@@ -1,0 +1,237 @@
+package com.sargsoftech.sargcrm.service;
+
+import com.sargsoftech.sargcrm.dto.CollectionLinkRequest;
+import com.sargsoftech.sargcrm.dto.CollectionResponses;
+import com.sargsoftech.sargcrm.dto.CollectionSubmissionRequest;
+import com.sargsoftech.sargcrm.entity.UserRole;
+import com.sargsoftech.sargcrm.exception.ApiException;
+import com.sargsoftech.sargcrm.security.UserPrincipal;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+@Service
+public class CollectionService {
+
+    private final JdbcTemplate jdbc;
+    private final PrivateAttachmentStorageService files;
+    private final AuditService audit;
+    private final Clock clock;
+    private final SecureRandom random = new SecureRandom();
+
+    public CollectionService(
+            JdbcTemplate jdbc,
+            PrivateAttachmentStorageService files,
+            AuditService audit,
+            Clock clock
+    ) {
+        this.jdbc = jdbc;
+        this.files = files;
+        this.audit = audit;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public CollectionResponses.CreatedLink createLink(CollectionLinkRequest request, UserPrincipal actor) {
+        requireAdmin(actor);
+        if (request.expiresInHours() == null || request.expiresInHours() < 1 || request.expiresInHours() > 720) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Collection links must expire within 1 to 720 hours");
+        }
+        String category = request.category().trim().toUpperCase(Locale.ROOT);
+        if (!List.of("BUSINESS", "GP", "OTHER").contains(category)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Collection category is invalid");
+        }
+        byte[] bytes = new byte[32];
+        random.nextBytes(bytes);
+        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        String id = UUID.randomUUID().toString();
+        Instant expiresAt = clock.instant().plusSeconds(request.expiresInHours() * 3600L);
+        jdbc.update("""
+                INSERT INTO collection_links (id, token_hash, title, category, created_by, expires_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, id, tokenHash(token), request.title().trim(), category, actor.id(), Timestamp.from(expiresAt));
+        audit.record(actor.id(), "COLLECTION_LINK_CREATED", "collection_link", id);
+        return new CollectionResponses.CreatedLink(id, request.title().trim(), category, token, expiresAt);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CollectionResponses.Link> links(UserPrincipal actor) {
+        requireAdmin(actor);
+        return jdbc.query("""
+                SELECT l.id, l.title, l.category, l.expires_at, l.used_at, l.created_at, s.id AS submission_id
+                FROM collection_links l LEFT JOIN collection_submissions s ON s.link_id = l.id
+                ORDER BY l.created_at DESC
+                """, (rs, row) -> new CollectionResponses.Link(
+                rs.getString("id"), rs.getString("title"), rs.getString("category"),
+                instant(rs.getTimestamp("expires_at")), instant(rs.getTimestamp("used_at")),
+                instant(rs.getTimestamp("created_at")), rs.getString("submission_id")
+        ));
+    }
+
+    @Transactional(readOnly = true)
+    public CollectionResponses.PublicForm publicForm(String token) {
+        if (token == null || token.length() < 40 || token.length() > 100) throw unavailable();
+        return jdbc.query("""
+                SELECT title, category, expires_at FROM collection_links
+                WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?
+                """, (rs, row) -> new CollectionResponses.PublicForm(
+                rs.getString("title"), rs.getString("category"), instant(rs.getTimestamp("expires_at"))
+        ), tokenHash(token), Timestamp.from(clock.instant())).stream().findFirst().orElseThrow(this::unavailable);
+    }
+
+    @Transactional
+    public CollectionResponses.Submission submit(
+            String token,
+            CollectionSubmissionRequest request,
+            MultipartFile photo
+    ) {
+        if (token == null || token.length() < 40 || token.length() > 100) throw unavailable();
+        LinkAccess link = jdbc.query("""
+                SELECT id, title, category, expires_at, used_at FROM collection_links
+                WHERE token_hash = ? FOR UPDATE
+                """, rs -> rs.next() ? new LinkAccess(rs.getString("id"), rs.getString("title"),
+                rs.getString("category"), instant(rs.getTimestamp("expires_at")),
+                instant(rs.getTimestamp("used_at"))) : null, tokenHash(token));
+        if (link == null || link.usedAt() != null || !link.expiresAt().isAfter(clock.instant())) throw unavailable();
+        if (photo != null) validatePhoto(photo);
+        String id = UUID.randomUUID().toString();
+        jdbc.update("""
+                INSERT INTO collection_submissions
+                    (id, link_id, customer_name, email, phone, place, company, purpose, budget, timeline, details)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, id, link.id(), request.customerName().trim(), clean(request.email()), clean(request.phone()),
+                clean(request.place()), clean(request.company()), clean(request.purpose()),
+                clean(request.budget()), clean(request.timeline()), request.details().trim());
+        jdbc.update("UPDATE collection_links SET used_at = ? WHERE id = ?",
+                Timestamp.from(clock.instant()), link.id());
+        if (photo != null && !photo.isEmpty()) savePhoto(id, photo);
+        return submissionRows("WHERE s.id = ?", id).getFirst();
+    }
+
+    @Transactional(readOnly = true)
+    public List<CollectionResponses.Submission> submissions(UserPrincipal actor) {
+        requireAdmin(actor);
+        return submissionRows("ORDER BY s.submitted_at DESC LIMIT 500");
+    }
+
+    @Transactional(readOnly = true)
+    public CollectionResponses.FileDownload downloadFile(String fileId, UserPrincipal actor) {
+        requireAdmin(actor);
+        CollectionFile metadata = jdbc.query("""
+                SELECT stored_filename, original_filename, content_type
+                FROM collection_files WHERE id = ?
+                """, rs -> rs.next() ? new CollectionFile(rs.getString("stored_filename"),
+                rs.getString("original_filename"), rs.getString("content_type")) : null, fileId);
+        if (metadata == null) throw new ApiException(HttpStatus.NOT_FOUND, "Collection photo not found");
+        return new CollectionResponses.FileDownload(files.read(metadata.storedName()),
+                metadata.originalName(), metadata.contentType());
+    }
+
+    private List<CollectionResponses.Submission> submissionRows(String clause, Object... args) {
+        return jdbc.query("""
+                SELECT s.id, s.link_id, l.title, l.category, s.customer_name, s.email, s.phone,
+                       s.place, s.company, s.purpose, s.budget, s.timeline, s.details, s.submitted_at
+                FROM collection_submissions s JOIN collection_links l ON l.id = s.link_id
+                """ + clause, (rs, row) -> new CollectionResponses.Submission(
+                rs.getString("id"), rs.getString("link_id"), rs.getString("title"), rs.getString("category"),
+                rs.getString("customer_name"), rs.getString("email"), rs.getString("phone"),
+                rs.getString("place"), rs.getString("company"), rs.getString("purpose"),
+                rs.getString("budget"), rs.getString("timeline"), rs.getString("details"),
+                instant(rs.getTimestamp("submitted_at")), collectionFile(rs.getString("id"))
+        ), args);
+    }
+
+    private CollectionResponses.File collectionFile(String submissionId) {
+        return jdbc.query("""
+                SELECT id, original_filename, content_type, file_size
+                FROM collection_files WHERE submission_id = ?
+                """, rs -> rs.next() ? new CollectionResponses.File(rs.getString("id"),
+                rs.getString("original_filename"), rs.getString("content_type"),
+                rs.getLong("file_size")) : null, submissionId);
+    }
+
+    private void savePhoto(String submissionId, MultipartFile photo) {
+        PrivateAttachmentStorageService.StoredFile stored = files.store(photo);
+        registerRollbackCleanup(stored.storedName());
+        jdbc.update("""
+                INSERT INTO collection_files (id, submission_id, stored_filename, original_filename, content_type, file_size)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, UUID.randomUUID().toString(), submissionId, stored.storedName(), stored.originalName(),
+                stored.contentType(), stored.size());
+    }
+
+    private void validatePhoto(MultipartFile photo) {
+        if (photo.isEmpty()) return;
+        String name = photo.getOriginalFilename() == null ? "" : photo.getOriginalFilename().toLowerCase(Locale.ROOT);
+        String contentType = photo.getContentType();
+        if (!((name.endsWith(".png") && "image/png".equalsIgnoreCase(contentType))
+                || ((name.endsWith(".jpg") || name.endsWith(".jpeg")) && "image/jpeg".equalsIgnoreCase(contentType)))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Collection uploads must be PNG or JPEG photos");
+        }
+    }
+
+    private void registerRollbackCleanup(String storedName) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    try {
+                        files.delete(storedName);
+                    } catch (IOException exception) {
+                        throw new IllegalStateException("Could not remove a collection photo after rollback", exception);
+                    }
+                }
+            }
+        });
+    }
+
+    private String tokenHash(String token) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is unavailable", exception);
+        }
+    }
+
+    private ApiException unavailable() {
+        return new ApiException(HttpStatus.NOT_FOUND, "Collection link is unavailable");
+    }
+
+    private void requireAdmin(UserPrincipal actor) {
+        if (UserRole.valueOf(actor.role()) != UserRole.ADMIN) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Admin access is required for Executive Collection");
+        }
+    }
+
+    private String clean(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    private Instant instant(Timestamp value) {
+        return value == null ? null : value.toInstant();
+    }
+
+    private record LinkAccess(String id, String title, String category, Instant expiresAt, Instant usedAt) {
+    }
+
+    private record CollectionFile(String storedName, String originalName, String contentType) {
+    }
+}

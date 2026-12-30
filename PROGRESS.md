@@ -41,6 +41,12 @@
 - **Tested:** Java 21 `mvn verify` against local MySQL 8 passed (32 tests total), including complaint identity privacy and workflow authorization, project-scoped performance reviews, candidate pipeline restrictions, onboarding completion, and private file access. Frontend typecheck, lint, and production build passed; lint reports the existing AuthContext Fast Refresh warning.
 - **Remaining:** Phases 8–9. Hosted GitHub Actions has not yet been observed.
 
+## Phase 8 — Accounts and Executive Collection
+
+- **Done:** added Admin-only company accounts, an append-only income/expense ledger with derived balances and audited writes, date-bounded summaries, expiring one-time public collection links stored only as SHA-256 hashes, public business/GP intake, and private PNG/JPEG attachments. Link consumption and submission creation are transactional; the public form and received data are cache-disabled.
+- **Tested:** Java 21 `mvn verify` against local MySQL 8 passed (33 tests total), including Admin-only finance access, balance calculations, hashed tokens, unauthenticated public form access, single-use submission, and private photo authorization. Frontend typecheck, lint, and production build passed; lint reports the existing AuthContext Fast Refresh warning.
+- **Remaining:** Phase 9. Hosted GitHub Actions has not yet been observed; AWS deployment remains excluded.
+
 ## Remaining phases
 
 | Phase | Scope | Status |
@@ -51,5 +57,5 @@
 | 5 | Messaging, notifications, feed, and real-time events | Done; tested locally |
 | 6 | Projects, tasks, daily reports, and scope enforcement | Done; tested locally |
 | 7 | Complaints, performance, hiring, onboarding, and uploads | Done; tested locally |
-| 8 | Accounts and Executive Collection | In progress |
-| 9 | Security review, full testing, operations/deployment docs | Not started; AWS deployment excluded |
+| 8 | Accounts and Executive Collection | Done; tested locally |
+| 9 | Security review, full testing, operations/deployment docs | In progress; AWS deployment excluded |

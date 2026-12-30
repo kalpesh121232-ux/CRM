@@ -1,4 +1,4 @@
-import type { AttendanceHistory, AttendancePolicy, AttendanceReview, AttendanceSummary, AttendanceTeamMember, AuthResponse, CalendarDay, ChatMessage, ComplaintRecord, ConversationSummary, DailyReport, DashboardData, DirectoryUser, FeedRecord, HiringCandidate, HrFile, LeaveBalance, LeavePolicy, LeaveRequestRecord, LeaveStatus, LeaveType, NotificationItem, OnboardingRecord, PerformanceRecord, ProjectFile, ProjectRecord, SetupPayload, TaskComment, TaskRecord, UnreadCounts, UserCreatePayload, UserProfile, UserUpdatePayload } from '../types';
+import type { AttendanceHistory, AttendancePolicy, AttendanceReview, AttendanceSummary, AttendanceTeamMember, AuthResponse, CalendarDay, ChatMessage, CollectionLink, CollectionSubmission, ComplaintRecord, ConversationSummary, CreatedCollectionLink, DailyReport, DashboardData, DirectoryUser, FeedRecord, FinanceAccount, FinanceSummary, FinanceTransaction, HiringCandidate, HrFile, LeaveBalance, LeavePolicy, LeaveRequestRecord, LeaveStatus, LeaveType, NotificationItem, OnboardingRecord, PerformanceRecord, ProjectFile, ProjectRecord, PublicCollectionForm, SetupPayload, TaskComment, TaskRecord, UnreadCounts, UserCreatePayload, UserProfile, UserUpdatePayload } from '../types';
 
 export type ApiError = Error & { status?: number };
 
@@ -239,6 +239,41 @@ export const api = {
   uploadOnboardingFile: (token: string, onboardingId: string, file: File) =>
     uploadHrFile(`/onboarding/${encodeURIComponent(onboardingId)}/files`, token, file),
   hrFile: (token: string, fileId: string) => download(`/hr/files/${encodeURIComponent(fileId)}`, token),
+  financeAccounts: (token: string) => request<FinanceAccount[]>('/finance/accounts', token),
+  createFinanceAccount: (token: string, payload: {
+    companyName: string; accountNumber: string; upiId: string; openingBalance: number;
+  }) => request<FinanceAccount>('/finance/accounts', token, { method: 'POST', body: JSON.stringify(payload) }),
+  financeTransactions: (token: string, accountId: string) =>
+    request<FinanceTransaction[]>(`/finance/accounts/${encodeURIComponent(accountId)}/transactions`, token),
+  addFinanceTransaction: (token: string, accountId: string, payload: {
+    transactionType: FinanceTransaction['transactionType']; category: string; description: string;
+    counterparty: string; amount: number; paymentMode: string; transactionDate: string;
+  }) => request<FinanceTransaction>(`/finance/accounts/${encodeURIComponent(accountId)}/transactions`, token, {
+    method: 'POST', body: JSON.stringify(payload),
+  }),
+  financeSummary: (token: string, from: string, to: string) =>
+    request<FinanceSummary>(`/finance/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, token),
+  collectionLinks: (token: string) => request<CollectionLink[]>('/collection/links', token),
+  createCollectionLink: (token: string, payload: {
+    title: string; category: CollectionLink['category']; expiresInHours: number;
+  }) => request<CreatedCollectionLink>('/collection/links', token, {
+    method: 'POST', body: JSON.stringify(payload),
+  }),
+  collectionSubmissions: (token: string) => request<CollectionSubmission[]>('/collection/submissions', token),
+  collectionFile: (token: string, fileId: string) => download(`/collection/files/${encodeURIComponent(fileId)}`, token),
+  publicCollectionForm: (token: string) =>
+    request<PublicCollectionForm>(`/public/collection/${encodeURIComponent(token)}`),
+  submitCollection: (token: string, payload: {
+    customerName: string; email: string; phone: string; place: string; company: string;
+    purpose: string; budget: string; timeline: string; details: string;
+  }, photo?: File) => {
+    const form = new FormData();
+    form.append('submission', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+    if (photo) form.append('photo', photo);
+    return request<CollectionSubmission>(`/public/collection/${encodeURIComponent(token)}`, undefined, {
+      method: 'POST', body: form,
+    });
+  },
 };
 
 function uploadFile(path: string, token: string, file: File): Promise<ProjectFile> {

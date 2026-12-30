@@ -35,7 +35,8 @@ function ComplaintsPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!token) return;
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     try {
       await api.submitComplaint(token, {
         category: String(form.get('category')),
@@ -44,7 +45,7 @@ function ComplaintsPage() {
         urgency: String(form.get('urgency')) as ComplaintRecord['urgency'],
         anonymous: form.get('anonymous') === 'on',
       });
-      event.currentTarget.reset();
+      formElement.reset();
       await load();
     } catch (cause) {
       setError(message(cause, 'Complaint could not be submitted'));
@@ -120,10 +121,11 @@ function PerformancePage() {
   async function review(event: FormEvent<HTMLFormElement>, record: PerformanceRecord) {
     event.preventDefault();
     if (!token) return;
-    const values = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const values = new FormData(formElement);
     try {
       await api.addPerformanceReview(token, record.userId, Number(values.get('rating')), String(values.get('review')));
-      event.currentTarget.reset();
+      formElement.reset();
       await load();
     } catch (cause) {
       setError(message(cause, 'Performance review could not be saved'));
@@ -187,14 +189,15 @@ function HiringPage() {
   async function createCandidate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!token) return;
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     try {
       await api.createHiringCandidate(token, {
         fullName: String(form.get('fullName')), email: String(form.get('email')), phone: String(form.get('phone')),
         jobTitle: String(form.get('jobTitle')), experienceYears: Number(form.get('experienceYears')),
         skills: String(form.get('skills')), source: String(form.get('source')),
       });
-      event.currentTarget.reset();
+      formElement.reset();
       await load();
     } catch (cause) {
       setError(message(cause, 'Candidate could not be added'));
@@ -280,13 +283,14 @@ function OnboardingPage() {
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!token) return;
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     try {
       await api.createOnboarding(token, {
         userId: String(form.get('userId')), startDate: String(form.get('startDate')),
         checklist: String(form.get('checklist')).split('\n').map((line) => line.trim()).filter(Boolean),
       });
-      event.currentTarget.reset();
+      formElement.reset();
       await load();
     } catch (cause) {
       setError(message(cause, 'Onboarding checklist could not be created'));

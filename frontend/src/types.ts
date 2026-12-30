@@ -329,6 +329,79 @@ export interface OnboardingRecord {
   files: HrFile[];
 }
 
+export interface FinanceAccount {
+  id: string;
+  companyName: string;
+  accountNumber: string;
+  upiId: string;
+  openingBalance: number;
+  income: number;
+  expenses: number;
+  currentBalance: number;
+}
+
+export interface FinanceTransaction {
+  id: string;
+  accountId: string;
+  transactionType: 'INCOME' | 'EXPENSE';
+  category: string;
+  description: string;
+  counterparty: string;
+  amount: number;
+  paymentMode: string;
+  transactionDate: string;
+  createdByName: string;
+  createdAt: string;
+}
+
+export interface FinanceSummary {
+  income: number;
+  expenses: number;
+  net: number;
+}
+
+export interface CollectionLink {
+  id: string;
+  title: string;
+  category: 'BUSINESS' | 'GP' | 'OTHER';
+  expiresAt: string;
+  usedAt: string | null;
+  createdAt: string;
+  submissionId: string | null;
+}
+
+export interface CreatedCollectionLink {
+  id: string;
+  title: string;
+  category: CollectionLink['category'];
+  token: string;
+  expiresAt: string;
+}
+
+export interface PublicCollectionForm {
+  title: string;
+  category: CollectionLink['category'];
+  expiresAt: string;
+}
+
+export interface CollectionSubmission {
+  id: string;
+  linkId: string;
+  linkTitle: string;
+  category: CollectionLink['category'];
+  customerName: string;
+  email: string;
+  phone: string;
+  place: string;
+  company: string;
+  purpose: string;
+  budget: string;
+  timeline: string;
+  details: string;
+  submittedAt: string;
+  file: { id: string; originalFilename: string; contentType: string; fileSize: number } | null;
+}
+
 export interface DashboardData {
   greeting: string;
   attendance: AttendanceSummary;

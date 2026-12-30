@@ -3,7 +3,6 @@ import { AppShell } from './components/AppShell';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
-import { ModulePage } from './pages/ModulePage';
 import { SetupPage } from './pages/SetupPage';
 import { UsersPage } from './pages/UsersPage';
 import { AccountPage } from './pages/AccountPage';
@@ -15,15 +14,12 @@ import { NotificationsPage } from './pages/NotificationsPage';
 import { FeedPage } from './pages/FeedPage';
 import { ProjectTaskPage } from './pages/ProjectTaskPage';
 import { PeopleOperationsPage } from './pages/PeopleOperationsPage';
+import { CollectionPage, PublicCollectionPage } from './pages/CollectionPage';
+import { FinancePage } from './pages/FinancePage';
 import type { ReactNode } from 'react';
 import type { Role } from './types';
 
 const ALL_ROLES: Role[] = ['ADMIN', 'HR', 'PROJECT_MANAGER', 'TEAM_LEADER', 'EMPLOYEE'];
-
-const moduleRoutes: Array<{ path: string; roles?: Role[] }> = [
-  { path: 'accounts', roles: ['ADMIN'] },
-  { path: 'collection', roles: ['ADMIN'] },
-];
 
 function ProtectedRoute({ children, roles }: { children: ReactNode; roles?: Role[] }) {
   const { user, loading } = useAuth();
@@ -73,17 +69,9 @@ function AppRoutes() {
       <Route path="/performance" element={<ProtectedRoute roles={ALL_ROLES}><PeopleOperationsPage /></ProtectedRoute>} />
       <Route path="/hiring" element={<ProtectedRoute roles={['ADMIN', 'HR']}><PeopleOperationsPage /></ProtectedRoute>} />
       <Route path="/onboarding" element={<ProtectedRoute roles={ALL_ROLES}><PeopleOperationsPage /></ProtectedRoute>} />
-      {moduleRoutes.map((route) => (
-        <Route
-          key={route.path}
-          path={route.path}
-          element={
-            <ProtectedRoute roles={route.roles}>
-              <ModulePage />
-            </ProtectedRoute>
-          }
-        />
-      ))}
+      <Route path="/accounts" element={<ProtectedRoute roles={['ADMIN']}><FinancePage /></ProtectedRoute>} />
+      <Route path="/collection" element={<ProtectedRoute roles={['ADMIN']}><CollectionPage /></ProtectedRoute>} />
+      <Route path="/collection/submit/:token" element={<PublicCollectionPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
