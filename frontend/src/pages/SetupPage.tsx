@@ -1,33 +1,27 @@
 import { ArrowRight } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import type { SetupPayload } from '../types';
 
 const initialForm: SetupPayload = { setupToken: '', employeeId: '', displayName: '', username: '', email: '', password: '' };
 
 export function SetupPage() {
-  const { signIn } = useAuth();
+  const { setup, loading, error: authError } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState<SetupPayload>(initialForm);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
 
   const update = (key: keyof SetupPayload, value: string) => setForm((current) => ({ ...current, [key]: value }));
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    setLoading(true);
     setError('');
     try {
-      await api.setup(form);
-      await signIn(form.username, form.password);
+      await setup(form);
       navigate('/', { replace: true });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Setup failed');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -74,7 +68,7 @@ export function SetupPage() {
                 <input type="password" value={form.password} onChange={(event) => update('password', event.target.value)} minLength={12} required />
               </label>
             </div>
-            {error && <div className="form-error">{error}</div>}
+            {(error || authError) && <div className="form-error">{error || authError}</div>}
             <button type="submit" className="button button-primary" disabled={loading}>
               {loading ? 'Creating…' : <>Create Admin <ArrowRight size={15} /></>}
             </button>

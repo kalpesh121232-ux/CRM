@@ -1,4 +1,4 @@
-import { Bell, CalendarDays, ClipboardList, Clock, HandCoins, LayoutDashboard, ListChecks, MessageSquare, MessageSquareWarning, TrendingUp, UserPlus, Users, UsersRound, Wallet, X } from 'lucide-react';
+import { Bell, CalendarDays, ClipboardList, Clock, HandCoins, KeyRound, LayoutDashboard, ListChecks, MessageSquare, MessageSquareWarning, TrendingUp, UserPlus, UserRound, Users, UsersRound, Wallet, X } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { NavLink } from 'react-router-dom';
 import type { Role } from '../types';
@@ -27,6 +27,8 @@ const navigation: NavigationItem[] = [
   { label: 'Executive collection', path: '/collection', icon: HandCoins, roles: ['ADMIN'] },
   { label: 'Users', path: '/users', icon: Users, roles: ['ADMIN', 'HR'] },
   { label: 'Complaints & feedback', path: '/complaints', icon: MessageSquareWarning, roles: ALL_ROLES },
+  { label: 'Profile', path: '/profile', icon: UserRound, roles: ALL_ROLES },
+  { label: 'Change password', path: '/change-password', icon: KeyRound, roles: ALL_ROLES },
 ];
 
 interface SidebarProps {

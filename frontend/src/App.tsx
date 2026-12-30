@@ -5,6 +5,8 @@ import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { ModulePage } from './pages/ModulePage';
 import { SetupPage } from './pages/SetupPage';
+import { UsersPage } from './pages/UsersPage';
+import { AccountPage } from './pages/AccountPage';
 import type { ReactNode } from 'react';
 import type { Role } from './types';
 
@@ -23,7 +25,6 @@ const moduleRoutes: Array<{ path: string; roles?: Role[] }> = [
   { path: 'performance', roles: MANAGER_ROLES },
   { path: 'accounts', roles: ['ADMIN'] },
   { path: 'collection', roles: ['ADMIN'] },
-  { path: 'users', roles: ['ADMIN', 'HR'] },
   { path: 'complaints', roles: ALL_ROLES },
 ];
 
@@ -60,6 +61,9 @@ function AppRoutes() {
       <Route path="/login" element={<AuthRoute><LoginPage /></AuthRoute>} />
       <Route path="/setup" element={<AuthRoute><SetupPage /></AuthRoute>} />
       <Route path="/" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+      <Route path="/users" element={<ProtectedRoute roles={['ADMIN', 'HR']}><UsersPage /></ProtectedRoute>} />
+      <Route path="/profile" element={<ProtectedRoute><AccountPage mode="profile" /></ProtectedRoute>} />
+      <Route path="/change-password" element={<ProtectedRoute><AccountPage mode="password" /></ProtectedRoute>} />
       {moduleRoutes.map((route) => (
         <Route
           key={route.path}

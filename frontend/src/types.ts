@@ -10,6 +10,7 @@ export interface UserProfile {
   department?: string;
   designation?: string;
   active: boolean;
+  forcePasswordChange?: boolean;
 }
 
 export interface AuthResponse {
@@ -65,4 +66,22 @@ export interface SetupPayload {
   username: string;
   email: string;
   password: string;
+}
+
+export interface UserCreatePayload {
+  employeeId: string;
+  displayName: string;
+  username: string;
+  email: string;
+  password: string;
+  role: Role;
+}
+
+export interface UserUpdatePayload {
+  employeeId: string;
+  displayName: string;
+  username: string;
+  email: string;
+  role: Role;
+  active: boolean;
 }

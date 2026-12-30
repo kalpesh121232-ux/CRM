@@ -1,4 +1,4 @@
-import { ArrowRight, Bell, CalendarDays, ClipboardList, Clock, HandCoins, ListChecks, MessageSquare, MessageSquareWarning, ShieldCheck, TrendingUp, UserPlus, Users, UsersRound, Wallet } from 'lucide-react';
+import { ArrowRight, Bell, CalendarDays, ClipboardList, Clock, HandCoins, ListChecks, MessageSquare, MessageSquareWarning, ShieldCheck, TrendingUp, UserPlus, UsersRound, Wallet } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { useLocation } from 'react-router-dom';
 import { EmptyState } from '../components/StatusState';
@@ -30,7 +30,6 @@ const modules: Record<string, ModuleDefinition> = {
   performance: { title: 'Performance', eyebrow: 'Growth', description: 'Ratings, averages, recognition and complete history.', icon: TrendingUp, accent: 'pink', roles: MANAGER_ROLES, capabilities: ['Ratings and averages', 'Recognition notes', 'Complete review history'] },
   accounts: { title: 'Accounts', eyebrow: 'Finance', description: 'Project value, advances, expenses, balances, profit and audit.', icon: Wallet, accent: 'blue', roles: ['ADMIN'], capabilities: ['Project value and advances', 'Expense and balance tracking', 'Profit and audit overview'] },
   collection: { title: 'Executive collection', eyebrow: 'Public intake', description: 'One-time links, public submissions, photos and received data.', icon: HandCoins, accent: 'violet', roles: ['ADMIN'], capabilities: ['Generate one-time links', 'Review public submissions', 'Photos and received data'] },
-  users: { title: 'Users', eyebrow: 'People', description: 'Role-based employee access and profile records.', icon: Users, accent: 'green', roles: ['ADMIN', 'HR'], capabilities: ['Role-based access control', 'Employee profile records', 'Activate or deactivate accounts'] },
   complaints: { title: 'Complaints & feedback', eyebrow: 'Workplace', description: 'Open, review, reply and close workplace feedback.', icon: MessageSquareWarning, accent: 'orange', roles: ALL_ROLES, capabilities: ['Raise and track complaints', 'Review and reply by role', 'Close with resolution notes'] },
 };
 

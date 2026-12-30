@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '../api/client';
-import type { UserProfile } from '../types';
+import type { SetupPayload, UserProfile } from '../types';
 
 interface AuthState {
   token: string | null;
@@ -10,6 +10,8 @@ interface AuthState {
   signIn: (username: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   clearError: () => void;
+  setup: (payload: SetupPayload) => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -17,8 +19,21 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.refresh()
+      .then((response) => {
+        setToken(response.accessToken);
+        setUser(response.user);
+      })
+      .catch((cause: unknown) => {
+        if (cause instanceof Error && 'status' in cause && cause.status === 401) return;
+        setError(cause instanceof Error ? cause.message : 'Cannot connect to server');
+      })
+      .finally(() => setLoading(false));
+  }, []);
 
   const signIn = useCallback(async (username: string, password: string) => {
     setLoading(true);
@@ -29,6 +44,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(response.user);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Sign in failed';
+      setError(message);
+      throw cause;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const setup = useCallback(async (payload: SetupPayload) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await api.setup(payload);
+      setToken(response.accessToken);
+      setUser(response.user);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'Setup failed';
       setError(message);
       throw cause;
     } finally {
@@ -48,11 +79,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, [token]);
 
+  const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
+    if (!token) throw new Error('You are not signed in');
+    await api.changePassword(token, currentPassword, newPassword);
+    setToken(null);
+    setUser(null);
+  }, [token]);
+
   const clearError = useCallback(() => setError(null), []);
 
   const value = useMemo(
-    () => ({ token, user, loading, error, signIn, signOut, clearError }),
-    [token, user, loading, error, signIn, signOut, clearError],
+    () => ({ token, user, loading, error, signIn, signOut, clearError, setup, changePassword }),
+    [token, user, loading, error, signIn, signOut, clearError, setup, changePassword],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

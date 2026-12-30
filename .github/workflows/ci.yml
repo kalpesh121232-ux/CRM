@@ -46,6 +46,10 @@ jobs:
       DB_URL: jdbc:mysql://127.0.0.1:3306/sargcrm?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       DB_USERNAME: root
       DB_PASSWORD: root
+      JWT_SECRET: ci-only-secret-material-that-is-not-used-outside-tests
+      SETUP_TOKEN: ci-only-setup-token-value
+      CORS_ORIGINS: http://localhost:5173
+      REFRESH_COOKIE_SECURE: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
