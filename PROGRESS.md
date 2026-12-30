@@ -12,12 +12,18 @@
 - **Tested:** Java 21 `mvn verify` against local MySQL 8 (9 tests passed), covering setup token/one-time behavior, all five roles, forbidden operations, refresh rotation/replay rejection, password reset/change, deactivation revocation, login throttling, and actuator health. Frontend root `npm run typecheck`, `npm run lint`, and `npm run build` passed.
 - **Remaining:** Phases 3–9. Hosted GitHub Actions has not yet been observed.
 
+## Phase 3 — Attendance, calendar, policy, schedulers, and dashboards
+
+- **Done:** added MySQL-backed attendance sessions and a configurable policy; server-side idempotent check-in/out; Monday-based weekly totals; regular/overtime separation; scheduled checkout and overnight splitting with startup recovery; overtime review and audited Admin/HR corrections; holiday/off-day/working-Saturday overrides; team attendance, CSV export, dashboards, weekly/monthly history, and role-protected frontend screens.
+- **Tested:** Java 21 `mvn verify` against MySQL 8 passed (17 tests), including the exact 09:29/09:30 and 18:30 boundaries, re-check-in as overtime, Sunday/off-Saturday/working-Saturday behavior, missed-job recovery, a 12+ hour overtime review/correction, the one-open-session database constraint, and team API access controls. Frontend typecheck and production build passed; lint passed with the existing AuthContext Fast Refresh warning plus a hook-dependency warning now fixed.
+- **Remaining:** Phases 4–9. Hosted GitHub Actions has not yet been observed.
+
 ## Remaining phases
 
 | Phase | Scope | Status |
 |---|---|---|
 | 2 | Authentication, first-admin setup, users, roles, and route guards | Done; tested locally |
-| 3 | Attendance, calendar, policy, schedulers, and dashboards | Not started |
+| 3 | Attendance, calendar, policy, schedulers, and dashboards | Done; tested locally |
 | 4 | Leave policy, balances, applications, and approvals | Not started |
 | 5 | Messaging, notifications, feed, and real-time events | Not started |
 | 6 | Projects, tasks, daily reports, and scope enforcement | Not started |

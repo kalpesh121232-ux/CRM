@@ -19,4 +19,26 @@ The Spring Boot API runs on port 8080. Actuator health is exposed at `/actuator/
 
 Access tokens are short-lived JWTs sent as Bearer tokens. Refresh tokens are random, stored only as SHA-256 hashes, rotated on refresh, and delivered in an HttpOnly SameSite=Lax cookie. Authentication errors do not disclose whether a username exists. Login attempts are throttled per identifier and IP address. API role checks are enforced on the server; frontend route guards are only a navigation aid.
 
+## Attendance, calendar, and dashboard
+
+| Method | Route | Access |
+|---|---|---|
+| GET | `/api/dashboard` | Authenticated; team counts are included for Admin and HR |
+| POST | `/api/attendance/check-in` | Authenticated; repeated check-in does not open a second session |
+| POST | `/api/attendance/check-out` | Authenticated; regular sessions close at the scheduled work end |
+| GET | `/api/attendance/summary` | Authenticated; current week starts Monday |
+| GET | `/api/attendance/summary?weekOf=YYYY-MM-DD` | Own weekly summary for the Monday-based week containing the requested date |
+| GET | `/api/attendance/history?from=YYYY-MM-DD&to=YYYY-MM-DD` | Own records; range is limited to one year |
+| GET | `/api/attendance/team?date=YYYY-MM-DD` | Admin or HR |
+| GET | `/api/attendance/team/export?date=YYYY-MM-DD` | Admin or HR; CSV uses Asia/Kolkata check-in times |
+| GET | `/api/attendance/reviews` | Admin or HR |
+| PUT | `/api/attendance/{sessionId}/correction` | Admin or HR; requires corrected checkout time and reason |
+| GET | `/api/attendance/policy` | Admin or HR |
+| PUT | `/api/attendance/policy` | Admin |
+| GET | `/api/calendar?month=YYYY-MM` | Admin or HR |
+| PUT | `/api/calendar/{date}` | Admin or HR; creates/updates a holiday, off day, or working Saturday |
+| DELETE | `/api/calendar/{date}` | Admin or HR; removes a date override |
+
+Attendance instants are stored in UTC and evaluated in `Asia/Kolkata`. Default work hours are Monday–Friday, 09:30–18:30, with a 45-hour Monday-starting week. Saturdays are off unless explicitly marked as working; Sundays and holidays are overtime days. Scheduled attendance maintenance checks boundaries every minute using the current policy and also recovers missed boundaries at startup. Regular time ends at the scheduled work-end instant, irrespective of when the job runs. Overtime sessions split into regular attendance at the next working-day start; overtime exceeding the configured review window is excluded from totals until corrected by Admin/HR, with the correction reason retained in the database and audit log.
+
 Database changes belong in versioned Flyway migrations under `backend/src/main/resources/db/migration`. Never use Hibernate schema generation to update the database.

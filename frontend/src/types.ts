@@ -35,6 +35,53 @@ export interface AttendanceSummary {
   week: AttendanceDay[];
 }
 
+export interface AttendanceHistory {
+  id: string;
+  startedAt: string;
+  checkedOutAt: string | null;
+  type: 'REGULAR' | 'OVERTIME';
+  closeReason: string | null;
+  durationSeconds: number;
+  reviewRequired: boolean;
+}
+
+export interface AttendanceTeamMember {
+  userId: string;
+  employeeId: string;
+  displayName: string;
+  role: Role;
+  status: string;
+  startedAt: string | null;
+  checkedIn: boolean;
+}
+
+export interface AttendanceReview {
+  id: string;
+  userId: string;
+  employeeId: string;
+  displayName: string;
+  startedAt: string;
+  checkedOutAt: string | null;
+  type: 'OVERTIME';
+  closeReason: string | null;
+  durationSeconds: number;
+}
+
+export interface AttendancePolicy {
+  workStart: string;
+  workEnd: string;
+  weeklyTargetHours: number;
+  lateThresholdMinutes: number;
+  overtimeReviewHours: number;
+  timezone: string;
+}
+
+export interface CalendarDay {
+  date: string;
+  dayType: 'HOLIDAY' | 'OFF_DAY' | 'WORKING_SATURDAY';
+  label: string | null;
+}
+
 export interface WorkforceSummary {
   total: number;
   present: number;
@@ -57,6 +104,7 @@ export interface DashboardData {
   attendance: AttendanceSummary;
   workforce: WorkforceSummary;
   feed: FeedItem[];
+  team: AttendanceTeamMember[];
 }
 
 export interface SetupPayload {

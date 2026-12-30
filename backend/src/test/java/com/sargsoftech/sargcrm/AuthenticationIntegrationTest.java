@@ -304,6 +304,38 @@ class AuthenticationIntegrationTest {
         }
     }
 
+    @Test
+    void attendanceTeamAndExportAreRestrictedToAdminAndHr() {
+        AuthResponse admin = setupAdmin();
+        UserResponse employee = createUser(admin.accessToken(), "employee01", "employee@example.test", UserRole.EMPLOYEE);
+        AuthResponse employeeSession = login(employee.username(), "EmployeePassword123");
+        employeeSession = changeTemporaryPasswordAndSignIn(
+                employee.username(), employeeSession, "EmployeePassword123");
+
+        ResponseEntity<String> forbidden = restTemplate.exchange(
+                "/api/attendance/team?date=2025-01-06",
+                HttpMethod.GET,
+                authenticated(employeeSession.accessToken()),
+                String.class
+        );
+        ResponseEntity<String> forbiddenExport = restTemplate.exchange(
+                "/api/attendance/team/export?date=2025-01-06",
+                HttpMethod.GET,
+                authenticated(employeeSession.accessToken()),
+                String.class
+        );
+        ResponseEntity<String> allowed = restTemplate.exchange(
+                "/api/attendance/team?date=2025-01-06",
+                HttpMethod.GET,
+                authenticated(admin.accessToken()),
+                String.class
+        );
+
+        assertThat(forbidden.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(forbiddenExport.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(allowed.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
     private AuthResponse setupAdmin() {
         ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
                 "/api/setup",

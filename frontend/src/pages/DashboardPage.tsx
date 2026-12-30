@@ -1,5 +1,6 @@
-import { CalendarDays, CheckCircle2, Clock, TrendingUp, Users, UsersRound } from 'lucide-react';
+import { CalendarDays, CheckCircle2, Clock, Users, UsersRound } from 'lucide-react';
 import { useCallback, useEffect, useState, type ComponentType } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { StatusState } from '../components/StatusState';
@@ -48,6 +49,8 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [now, setNow] = useState(() => Date.now());
+  const [actionPending, setActionPending] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -77,8 +80,26 @@ export function DashboardPage() {
   }
 
   const { attendance, workforce, feed } = data;
-  const liveSeconds = attendance.regularSecondsToday + (attendance.checkedIn && attendance.startedAt ? Math.floor((now - new Date(attendance.startedAt).getTime()) / 1000) : 0);
+  const liveSeconds = attendance.checkedIn && attendance.startedAt
+    ? Math.max(0, Math.floor((now - new Date(attendance.startedAt).getTime()) / 1000))
+    : attendance.regularSecondsToday;
   const weekPercent = attendance.weeklyTargetSeconds > 0 ? Math.min(100, Math.round((attendance.regularSecondsThisWeek / attendance.weeklyTargetSeconds) * 100)) : 0;
+  const canSeeTeam = user?.role === 'ADMIN' || user?.role === 'HR';
+  const canManageCalendar = user?.role === 'ADMIN' || user?.role === 'HR';
+
+  async function toggleAttendance() {
+    if (!token || actionPending) return;
+    setActionPending(true);
+    setActionError('');
+    try {
+      await (attendance.checkedIn ? api.checkOut(token) : api.checkIn(token));
+      await load();
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : 'Attendance could not be updated');
+    } finally {
+      setActionPending(false);
+    }
+  }
 
   return (
     <div className="page-stack">
@@ -88,7 +109,7 @@ export function DashboardPage() {
           <h1>{data.greeting || `Welcome, ${user?.displayName ?? 'there'}.`}</h1>
           <p className="muted">All figures load from your CRM server — nothing on this page is sample data.</p>
         </div>
-        <button type="button" className="button button-secondary"><CalendarDays size={15} /> Office calendar</button>
+        {canManageCalendar && <Link to="/calendar" className="button button-secondary"><CalendarDays size={15} /> Office calendar</Link>}
       </div>
 
       <section className="attendance-hero">
@@ -96,7 +117,10 @@ export function DashboardPage() {
           <p className="hero-eyebrow">Attendance tracker · LIVE</p>
           <strong>{duration(liveSeconds)}</strong>
           <p>{attendance.checkedIn ? 'Open session' : 'No open session'} · {hours(attendance.regularSecondsThisWeek)} regular this week</p>
-          <button type="button" className="button button-success">{attendance.checkedIn ? 'Check out' : 'Check in'}</button>
+          <button type="button" className={`button ${attendance.checkedIn ? 'button-danger' : 'button-success'}`} onClick={() => void toggleAttendance()} disabled={actionPending}>
+            {actionPending ? 'Saving…' : attendance.checkedIn ? 'Check out' : 'Check in'}
+          </button>
+          {actionError && <p className="form-error" role="alert">{actionError}</p>}
         </div>
         <div className="attendance-week">
           <div className="week-days">
@@ -116,20 +140,27 @@ export function DashboardPage() {
         </div>
       </section>
 
-      <div className="stat-grid">
+      {canSeeTeam && <div className="stat-grid">
         <StatCard label="Total workforce" value={workforce.total} caption="Active employees" icon={UsersRound} accent="blue" />
         <StatCard label="Present today" value={workforce.present} caption="Checked in" icon={CheckCircle2} accent="green" />
         <StatCard label="Absent today" value={workforce.absent} caption="Not checked in" icon={Users} accent="orange" />
         <StatCard label="Pending approvals" value={workforce.pendingApprovals} caption="Awaiting action" icon={Clock} accent="pink" />
-      </div>
+      </div>}
 
       <div className="dashboard-grid">
         <section className="panel">
           <PanelHeading title="Team status" subtitle="Live team records are served by your CRM backend." />
-          <div className="server-table-placeholder">
-            <TrendingUp size={18} />
-            <p>Team records are ready for your server. Connect the CRM backend to see live rows here.</p>
-          </div>
+          {!canSeeTeam || data.team.length === 0 ? <p className="muted">No team attendance records are available for this date.</p> : (
+            <div className="table-scroll"><table className="data-table">
+              <thead><tr><th>Employee</th><th>Role</th><th>Status</th><th>Check-in</th></tr></thead>
+              <tbody>{data.team.map((member) => <tr key={member.userId}>
+                <td><strong>{member.displayName}</strong><small>{member.employeeId}</small></td>
+                <td>{member.role.replace('_', ' ')}</td>
+                <td><span className={`status-pill status-${member.status.toLowerCase()}`}>{member.status || '—'}</span></td>
+                <td>{member.startedAt ? new Intl.DateTimeFormat([], { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }).format(new Date(member.startedAt)) : '—'}</td>
+              </tr>)}</tbody>
+            </table></div>
+          )}
         </section>
         <section className="panel">
           <PanelHeading title="Daily feed" subtitle="Updates, decisions and upcoming events." />

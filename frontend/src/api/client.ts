@@ -1,4 +1,4 @@
-import type { AuthResponse, DashboardData, SetupPayload, AttendanceSummary, UserCreatePayload, UserProfile, UserUpdatePayload } from '../types';
+import type { AttendanceHistory, AttendancePolicy, AttendanceReview, AttendanceSummary, AttendanceTeamMember, AuthResponse, CalendarDay, DashboardData, SetupPayload, UserCreatePayload, UserProfile, UserUpdatePayload } from '../types';
 
 export type ApiError = Error & { status?: number };
 
@@ -57,4 +57,47 @@ export const api = {
     request<{ temporaryPassword: string }>(`/users/${encodeURIComponent(userId)}/reset-password`, token, { method: 'POST' }),
   checkIn: (token: string) => request<AttendanceSummary>('/attendance/check-in', token, { method: 'POST' }),
   checkOut: (token: string) => request<AttendanceSummary>('/attendance/check-out', token, { method: 'POST' }),
+  attendanceHistory: (token: string, from: string, to: string) =>
+    request<AttendanceHistory[]>(`/attendance/history?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, token),
+  attendanceTeam: (token: string, date: string) =>
+    request<AttendanceTeamMember[]>(`/attendance/team?date=${encodeURIComponent(date)}`, token),
+  attendanceTeamCsv: async (token: string, date: string) => {
+    const response = await fetch(`${apiBaseUrl}/attendance/team/export?date=${encodeURIComponent(date)}`, {
+      credentials: 'include',
+      headers: { Accept: 'text/csv', Authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) {
+      let message = `Request failed with status ${response.status}`;
+      try {
+        const payload = (await response.json()) as { message?: string; error?: string };
+        message = payload.message ?? payload.error ?? message;
+      } catch {
+        // Keep the HTTP status message for non-JSON responses.
+      }
+      const error = new Error(message) as ApiError;
+      error.status = response.status;
+      throw error;
+    }
+    return response.blob();
+  },
+  attendanceSummary: (token: string, weekOf?: string) =>
+    request<AttendanceSummary>(`/attendance/summary${weekOf ? `?weekOf=${encodeURIComponent(weekOf)}` : ''}`, token),
+  attendanceReviews: (token: string) => request<AttendanceReview[]>('/attendance/reviews', token),
+  correctOvertime: (token: string, sessionId: string, correctedCheckOutAt: string, reason: string) =>
+    request<AttendanceHistory>(`/attendance/${encodeURIComponent(sessionId)}/correction`, token, {
+      method: 'PUT',
+      body: JSON.stringify({ correctedCheckOutAt, reason }),
+    }),
+  attendancePolicy: (token: string) => request<AttendancePolicy>('/attendance/policy', token),
+  updateAttendancePolicy: (token: string, policy: Omit<AttendancePolicy, 'timezone'>) =>
+    request<AttendancePolicy>('/attendance/policy', token, { method: 'PUT', body: JSON.stringify(policy) }),
+  calendarMonth: (token: string, month: string) =>
+    request<CalendarDay[]>(`/calendar?month=${encodeURIComponent(month)}`, token),
+  setCalendarDay: (token: string, date: string, dayType: CalendarDay['dayType'], label: string) =>
+    request<CalendarDay>(`/calendar/${encodeURIComponent(date)}`, token, {
+      method: 'PUT',
+      body: JSON.stringify({ dayType, label }),
+    }),
+  removeCalendarDay: (token: string, date: string) =>
+    request<void>(`/calendar/${encodeURIComponent(date)}`, token, { method: 'DELETE' }),
 };

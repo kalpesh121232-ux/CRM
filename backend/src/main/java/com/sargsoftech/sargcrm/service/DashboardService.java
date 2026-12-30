@@ -1,0 +1,52 @@
+package com.sargsoftech.sargcrm.service;
+
+import com.sargsoftech.sargcrm.dto.AttendanceTeamMemberResponse;
+import com.sargsoftech.sargcrm.dto.DashboardResponse;
+import com.sargsoftech.sargcrm.dto.FeedItemResponse;
+import com.sargsoftech.sargcrm.dto.WorkforceSummaryResponse;
+import com.sargsoftech.sargcrm.entity.UserRole;
+import com.sargsoftech.sargcrm.security.UserPrincipal;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.List;
+
+@Service
+public class DashboardService {
+
+    private final AttendanceService attendance;
+    private final AttendancePolicyService policies;
+    private final Clock clock;
+
+    public DashboardService(AttendanceService attendance, AttendancePolicyService policies, Clock clock) {
+        this.attendance = attendance;
+        this.policies = policies;
+        this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public DashboardResponse view(UserPrincipal principal) {
+        ZoneId zone = ZoneId.of(policies.getPolicy().getTimezone());
+        Instant now = clock.instant();
+        LocalDate today = now.atZone(zone).toLocalDate();
+        LocalTime time = now.atZone(zone).toLocalTime();
+        String greeting = time.isBefore(LocalTime.NOON)
+                ? "Good morning"
+                : time.isBefore(LocalTime.of(17, 0)) ? "Good afternoon" : "Good evening";
+
+        boolean canSeeTeam = principal.role().equals(UserRole.ADMIN.name())
+                || principal.role().equals(UserRole.HR.name());
+        List<AttendanceTeamMemberResponse> team = canSeeTeam ? attendance.team(today) : List.of();
+        long present = team.stream().filter(member -> member.status().equals("Present")).count();
+        long absent = team.stream().filter(member -> member.status().equals("Absent")).count();
+        WorkforceSummaryResponse workforce = new WorkforceSummaryResponse(team.size(), present, absent, 0, 0);
+        List<FeedItemResponse> feed = List.of();
+        return new DashboardResponse(greeting, attendance.summary(principal), workforce, feed, team);
+    }
+
+}

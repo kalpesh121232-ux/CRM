@@ -158,6 +158,43 @@ a { text-decoration: none; color: inherit; }
 .feed-list strong { font-size: 11px; color: var(--ink); }
 .feed-list span { color: #9298aa; font-size: 10px; }
 .feed-list p { margin: 0; color: #7c849b; font-size: 10px; line-height: 1.6; }
+.table-scroll { overflow-x: auto; margin-top: 12px; }
+.data-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 11px; }
+.data-table th { padding: 10px; color: #858ca2; font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+.data-table td { padding: 11px 10px; border-top: 1px solid var(--line); color: #58617c; white-space: nowrap; }
+.data-table td:first-child { white-space: normal; }
+.data-table td strong, .data-table td small { display: block; }
+.data-table td strong { color: var(--ink); }
+.data-table td small { margin-top: 3px; color: var(--muted); font-size: 9px; }
+.status-pill { display: inline-block; padding: 5px 8px; border-radius: 999px; background: #f0f1f7; color: #70778d; font-size: 9px; }
+.status-present { background: #e7f8f1; color: #168466; }
+.status-absent { background: #fff0f2; color: #b94d66; }
+.status-late { background: #fff5e7; color: #ae751e; }
+.calendar-form, .policy-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; gap: 12px; margin: 16px 0; }
+.calendar-form label, .policy-form label, .review-card label { display: grid; gap: 6px; color: #727a91; font-size: 10px; }
+.calendar-form input, .calendar-form select, .policy-form input, .review-card input { width: 100%; min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: #fff; font: inherit; }
+.calendar-form button, .policy-form button { min-height: 38px; }
+.calendar-list { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+.calendar-list li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.calendar-list li div { display: grid; gap: 4px; }
+.calendar-list li strong { color: var(--ink); font-size: 11px; }
+.calendar-list li span { color: var(--muted); font-size: 10px; }
+.review-list { display: grid; gap: 12px; margin-top: 14px; }
+.review-card { display: grid; grid-template-columns: 1fr 1fr 1fr auto; align-items: end; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 11px; }
+.review-card > div { display: grid; gap: 5px; align-self: center; }
+.review-card > div strong { color: var(--ink); font-size: 12px; }
+.review-card > div small, .review-card > div span { color: var(--muted); font-size: 10px; }
+.team-tools { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.team-tools .search-label { min-width: 135px; }
+.attendance-summary-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 14px 0 20px; }
+.attendance-summary-cards > div { display: grid; gap: 5px; padding: 12px; border-radius: 10px; background: #f6f7fc; }
+.attendance-summary-cards span { color: var(--muted); font-size: 9px; }
+.attendance-summary-cards strong { color: var(--ink); font: 700 15px 'Manrope', sans-serif; }
+.chart-title { margin: 18px 0 8px; color: var(--ink); font: 700 12px 'Manrope', sans-serif; }
+.monthly-chart { display: flex; align-items: end; gap: 5px; height: 110px; overflow-x: auto; padding: 10px 4px 0; border-bottom: 1px solid var(--line); }
+.chart-column { display: grid; flex: 1 0 16px; justify-items: center; align-content: end; gap: 5px; height: 100%; }
+.chart-column i { width: min(100%, 20px); min-height: 2px; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, #72baff, #655ddd); }
+.chart-column small { color: var(--muted); font-size: 8px; }
 
 /* ---------- status ---------- */
 .status-state, .empty-state { display: grid; justify-items: center; align-content: center; min-height: 240px; padding: 30px; text-align: center; }
@@ -258,6 +295,7 @@ a { text-decoration: none; color: inherit; }
   .auth-form-wrap { min-height: calc(100vh - 280px); padding: 35px 22px; }
   .setup-grid { grid-template-columns: 1fr; }
   .user-create-form, .profile-details { grid-template-columns: 1fr; }
+  .review-card { grid-template-columns: 1fr; }
   .panel-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
   .user-row { align-items: flex-start; flex-direction: column; }
   .user-row-controls { justify-content: flex-start; }
