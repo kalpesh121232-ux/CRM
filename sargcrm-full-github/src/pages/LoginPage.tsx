@@ -42,13 +42,13 @@ export function LoginPage() {
           <div className="auth-badge"><ShieldCheck size={18} /></div>
           <p className="eyebrow">Sarg Softech CRM</p>
           <h2>Welcome back</h2>
-          <p className="auth-subtitle">Sign in to your protected workspace.</p>
+          <p className="auth-subtitle">Sign in with your email and password.</p>
           <form className="auth-form" onSubmit={handleSubmit}>
             <label>
-              Username or email
+              Email
               <span className="input-with-icon">
                 <Mail size={15} />
-                <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" required />
+                <input type="email" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" required />
               </span>
             </label>
             <label>
@@ -66,7 +66,7 @@ export function LoginPage() {
               {loading ? 'Signing in…' : <>Sign in <ArrowRight size={15} /></>}
             </button>
           </form>
-          <p className="auth-help">First-time setup? <Link to="/setup">Create the first Admin</Link></p>
+          <p className="auth-help">New here? <Link to="/setup">Create your account</Link></p>
           <p className="auth-security">Your session is protected. Access is limited to your assigned role.</p>
         </div>
       </section>

@@ -1,33 +1,28 @@
 import { ArrowRight } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
-import type { SetupPayload } from '../types';
-
-const initialForm: SetupPayload = { setupToken: '', employeeId: '', displayName: '', username: '', email: '', password: '' };
 
 export function SetupPage() {
-  const { signIn } = useAuth();
+  const { signUp, loading, error } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState<SetupPayload>(initialForm);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  const update = (key: keyof SetupPayload, value: string) => setForm((current) => ({ ...current, [key]: value }));
+  const [displayName, setDisplayName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [localError, setLocalError] = useState('');
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    setLoading(true);
-    setError('');
+    setLocalError('');
+    if (password.length < 12) {
+      setLocalError('Password must be at least 12 characters.');
+      return;
+    }
     try {
-      await api.setup(form);
-      await signIn(form.username, form.password);
+      await signUp(email, password, displayName);
       navigate('/', { replace: true });
-    } catch (cause) {
-      setError(cause instanceof TypeError ? 'Cannot connect to server' : cause instanceof Error ? cause.message : 'Setup failed');
-    } finally {
-      setLoading(false);
+    } catch {
+      // error message is surfaced by the auth context
     }
   };
 
@@ -36,47 +31,33 @@ export function SetupPage() {
       <section className="auth-visual">
         <img src="/brand/sarg-logo.png" alt="Sarg Softech" />
         <div>
-          <small className="auth-kicker">FIRST-RUN SETUP</small>
-          <h1>Create the first Admin.</h1>
-          <p>This one-time form registers the initial administrator. The setup token is issued by your hosting team and stops working after the first Admin exists.</p>
+          <small className="auth-kicker">CREATE ACCOUNT</small>
+          <h1>Join the workspace.</h1>
+          <p>Create your account to reach the CRM. The very first account becomes the administrator; later accounts start as employees.</p>
         </div>
         <span className="auth-note">Asia/Kolkata · Secure workspace</span>
       </section>
       <section className="auth-form-wrap">
         <div className="auth-card">
-          <p className="eyebrow">One-time setup</p>
-          <h2>Create your Admin</h2>
-          <p className="auth-subtitle">The setup token works only before the first Admin exists.</p>
+          <p className="eyebrow">Sign up</p>
+          <h2>Create your account</h2>
+          <p className="auth-subtitle">The first account is created as ADMIN, all later accounts as EMPLOYEE.</p>
           <form className="auth-form" onSubmit={handleSubmit}>
-            <div className="setup-grid">
-              <label>
-                Setup token
-                <input value={form.setupToken} onChange={(event) => update('setupToken', event.target.value)} required />
-              </label>
-              <label>
-                Employee ID
-                <input value={form.employeeId} onChange={(event) => update('employeeId', event.target.value)} required />
-              </label>
-              <label className="setup-wide">
-                Full name
-                <input value={form.displayName} onChange={(event) => update('displayName', event.target.value)} required />
-              </label>
-              <label>
-                Username
-                <input value={form.username} onChange={(event) => update('username', event.target.value)} required />
-              </label>
-              <label>
-                Email
-                <input type="email" value={form.email} onChange={(event) => update('email', event.target.value)} required />
-              </label>
-              <label className="setup-wide">
-                Password (minimum 12 characters)
-                <input type="password" value={form.password} onChange={(event) => update('password', event.target.value)} minLength={12} required />
-              </label>
-            </div>
-            {error && <div className="form-error">{error}</div>}
+            <label>
+              Full name
+              <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} required />
+            </label>
+            <label>
+              Email
+              <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+            </label>
+            <label>
+              Password (minimum 12 characters)
+              <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={12} required />
+            </label>
+            {(localError || error) && <div className="form-error">{localError || error}</div>}
             <button type="submit" className="button button-primary" disabled={loading}>
-              {loading ? 'Creating…' : <>Create Admin <ArrowRight size={15} /></>}
+              {loading ? 'Creating…' : <>Create account <ArrowRight size={15} /></>}
             </button>
           </form>
           <p className="auth-help"><Link to="/login">Back to sign in</Link></p>
