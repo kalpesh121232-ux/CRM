@@ -41,4 +41,18 @@ Access tokens are short-lived JWTs sent as Bearer tokens. Refresh tokens are ran
 
 Attendance instants are stored in UTC and evaluated in `Asia/Kolkata`. Default work hours are Monday–Friday, 09:30–18:30, with a 45-hour Monday-starting week. Saturdays are off unless explicitly marked as working; Sundays and holidays are overtime days. Scheduled attendance maintenance checks boundaries every minute using the current policy and also recovers missed boundaries at startup. Regular time ends at the scheduled work-end instant, irrespective of when the job runs. Overtime sessions split into regular attendance at the next working-day start; overtime exceeding the configured review window is excluded from totals until corrected by Admin/HR, with the correction reason retained in the database and audit log.
 
+## Leave
+
+| Method | Route | Access |
+|---|---|---|
+| GET | `/api/leave/balances?year=YYYY&userId=...` | Own balance; Admin/HR may request a user's balance |
+| GET | `/api/leave/requests` | Own requests; Admin and HR can review all requests |
+| POST | `/api/leave/requests` | Authenticated; multipart `request` JSON part and optional sick-leave `medicalCertificate` |
+| PUT | `/api/leave/requests/{requestId}/decision` | HR for Employee/Team Leader/Project Manager; Admin for HR; no self-approval |
+| GET | `/api/leave/attachments/{attachmentId}` | Applicant, Admin, or HR; private, non-cacheable download |
+| GET | `/api/leave/policy` | Admin or HR |
+| PUT | `/api/leave/policy` | Admin |
+
+Paid leave must start in the future; sick leave may start today. Overlapping pending/approved requests and requests over the yearly balance are rejected. Only working days count: Sundays, off Saturdays, and holidays are excluded, while explicitly working Saturdays count. Sick leave longer than the configured certificate threshold requires a PDF, PNG, or JPEG certificate (maximum 5 MB); files are stored outside the web root under random names. Pending requests reserve allowance, approvals update balances transactionally, and cross-year requests allocate days to each year's balance.
+
 Database changes belong in versioned Flyway migrations under `backend/src/main/resources/db/migration`. Never use Hibernate schema generation to update the database.

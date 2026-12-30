@@ -1,4 +1,4 @@
-import type { AttendanceHistory, AttendancePolicy, AttendanceReview, AttendanceSummary, AttendanceTeamMember, AuthResponse, CalendarDay, DashboardData, SetupPayload, UserCreatePayload, UserProfile, UserUpdatePayload } from '../types';
+import type { AttendanceHistory, AttendancePolicy, AttendanceReview, AttendanceSummary, AttendanceTeamMember, AuthResponse, CalendarDay, DashboardData, LeaveBalance, LeavePolicy, LeaveRequestRecord, LeaveStatus, LeaveType, SetupPayload, UserCreatePayload, UserProfile, UserUpdatePayload } from '../types';
 
 export type ApiError = Error & { status?: number };
 
@@ -8,7 +8,10 @@ async function request<T>(path: string, token?: string, init: RequestInit = {}):
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
-  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  const isFormData = typeof FormData !== 'undefined' && init.body instanceof FormData;
+  if (init.body && !isFormData && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
 
   let response: Response;
   try {
@@ -61,25 +64,8 @@ export const api = {
     request<AttendanceHistory[]>(`/attendance/history?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, token),
   attendanceTeam: (token: string, date: string) =>
     request<AttendanceTeamMember[]>(`/attendance/team?date=${encodeURIComponent(date)}`, token),
-  attendanceTeamCsv: async (token: string, date: string) => {
-    const response = await fetch(`${apiBaseUrl}/attendance/team/export?date=${encodeURIComponent(date)}`, {
-      credentials: 'include',
-      headers: { Accept: 'text/csv', Authorization: `Bearer ${token}` },
-    });
-    if (!response.ok) {
-      let message = `Request failed with status ${response.status}`;
-      try {
-        const payload = (await response.json()) as { message?: string; error?: string };
-        message = payload.message ?? payload.error ?? message;
-      } catch {
-        // Keep the HTTP status message for non-JSON responses.
-      }
-      const error = new Error(message) as ApiError;
-      error.status = response.status;
-      throw error;
-    }
-    return response.blob();
-  },
+  attendanceTeamCsv: (token: string, date: string) =>
+    download(`/attendance/team/export?date=${encodeURIComponent(date)}`, token, 'text/csv'),
   attendanceSummary: (token: string, weekOf?: string) =>
     request<AttendanceSummary>(`/attendance/summary${weekOf ? `?weekOf=${encodeURIComponent(weekOf)}` : ''}`, token),
   attendanceReviews: (token: string) => request<AttendanceReview[]>('/attendance/reviews', token),
@@ -100,4 +86,47 @@ export const api = {
     }),
   removeCalendarDay: (token: string, date: string) =>
     request<void>(`/calendar/${encodeURIComponent(date)}`, token, { method: 'DELETE' }),
+  leaveBalances: (token: string, year: number, userId?: string) =>
+    request<LeaveBalance[]>(`/leave/balances?year=${year}${userId ? `&userId=${encodeURIComponent(userId)}` : ''}`, token),
+  leaveRequests: (token: string) => request<LeaveRequestRecord[]>('/leave/requests', token),
+  applyForLeave: (
+    token: string,
+    payload: { leaveType: LeaveType; startDate: string; endDate: string; reason: string },
+    certificate?: File
+  ) => {
+    const form = new FormData();
+    form.append('request', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+    if (certificate) form.append('medicalCertificate', certificate);
+    return request<LeaveRequestRecord>('/leave/requests', token, { method: 'POST', body: form });
+  },
+  decideLeave: (token: string, requestId: string, status: Exclude<LeaveStatus, 'PENDING'>, note: string) =>
+    request<LeaveRequestRecord>(`/leave/requests/${encodeURIComponent(requestId)}/decision`, token, {
+      method: 'PUT',
+      body: JSON.stringify({ status, note }),
+    }),
+  leavePolicy: (token: string) => request<LeavePolicy>('/leave/policy', token),
+  updateLeavePolicy: (token: string, policy: LeavePolicy) =>
+    request<LeavePolicy>('/leave/policy', token, { method: 'PUT', body: JSON.stringify(policy) }),
+  leaveAttachment: (token: string, attachmentId: string) =>
+    download(`/leave/attachments/${encodeURIComponent(attachmentId)}`, token),
 };
+
+async function download(path: string, token: string, accept = 'application/octet-stream'): Promise<Blob> {
+  const response = await fetch(`${apiBaseUrl}${path}`, {
+    credentials: 'include',
+    headers: { Accept: accept, Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    let message = `Request failed with status ${response.status}`;
+    try {
+      const payload = (await response.json()) as { message?: string; error?: string };
+      message = payload.message ?? payload.error ?? message;
+    } catch {
+      // Keep the HTTP status message for non-JSON responses.
+    }
+    const error = new Error(message) as ApiError;
+    error.status = response.status;
+    throw error;
+  }
+  return response.blob();
+}

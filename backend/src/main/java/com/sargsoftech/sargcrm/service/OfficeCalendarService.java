@@ -14,7 +14,9 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 public class OfficeCalendarService {
@@ -39,6 +41,27 @@ public class OfficeCalendarService {
     @Transactional(readOnly = true)
     public boolean isHoliday(LocalDate date) {
         return !isWorkingDay(date);
+    }
+
+    @Transactional(readOnly = true)
+    public int countWorkingDays(LocalDate from, LocalDate to) {
+        if (to.isBefore(from)) {
+            return 0;
+        }
+        Map<LocalDate, CalendarDayType> overrides = calendar.findAllByDateBetweenOrderByDateAsc(from, to)
+                .stream()
+                .collect(Collectors.toMap(OfficeCalendarDay::getDate, OfficeCalendarDay::getDayType));
+        int count = 0;
+        for (LocalDate day = from; !day.isAfter(to); day = day.plusDays(1)) {
+            CalendarDayType override = overrides.get(day);
+            if (override == CalendarDayType.WORKING_SATURDAY
+                    || (override == null
+                    && day.getDayOfWeek() != DayOfWeek.SATURDAY
+                    && day.getDayOfWeek() != DayOfWeek.SUNDAY)) {
+                count++;
+            }
+        }
+        return count;
     }
 
     @Transactional(readOnly = true)

@@ -18,13 +18,19 @@
 - **Tested:** Java 21 `mvn verify` against MySQL 8 passed (17 tests), including the exact 09:29/09:30 and 18:30 boundaries, re-check-in as overtime, Sunday/off-Saturday/working-Saturday behavior, missed-job recovery, a 12+ hour overtime review/correction, the one-open-session database constraint, and team API access controls. Frontend typecheck and production build passed; lint passed with the existing AuthContext Fast Refresh warning plus a hook-dependency warning now fixed.
 - **Remaining:** Phases 4–9. Hosted GitHub Actions has not yet been observed.
 
+## Phase 4 — Leave policy, balances, applications, and approvals
+
+- **Done:** added configurable annual paid/sick leave entitlements, transactionally reserved pending days and updated approved balances, cross-year balance allocation, working-day counting using the office calendar, date/overlap/balance checks, sick-certificate validation and private storage, role-scoped request/attachment access, approval rules, leave UI, and API documentation.
+- **Tested:** Java 21 `mvn verify` against MySQL 8 passed (23 tests total, including 6 leave integration tests); Flyway V4 applied successfully. Frontend typecheck and production build passed; lint passed with the existing AuthContext Fast Refresh warning.
+- **Remaining:** Phases 5–9. Hosted GitHub Actions has not yet been observed.
+
 ## Remaining phases
 
 | Phase | Scope | Status |
 |---|---|---|
 | 2 | Authentication, first-admin setup, users, roles, and route guards | Done; tested locally |
 | 3 | Attendance, calendar, policy, schedulers, and dashboards | Done; tested locally |
-| 4 | Leave policy, balances, applications, and approvals | Not started |
+| 4 | Leave policy, balances, applications, and approvals | Done; tested locally |
 | 5 | Messaging, notifications, feed, and real-time events | Not started |
 | 6 | Projects, tasks, daily reports, and scope enforcement | Not started |
 | 7 | Complaints, performance, hiring, onboarding, and uploads | Not started |

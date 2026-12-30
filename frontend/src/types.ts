@@ -82,6 +82,44 @@ export interface CalendarDay {
   label: string | null;
 }
 
+export type LeaveType = 'PAID' | 'SICK';
+export type LeaveStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface LeaveBalance {
+  year: number;
+  leaveType: LeaveType;
+  entitledDays: number;
+  usedDays: number;
+  pendingDays: number;
+  availableDays: number;
+}
+
+export interface LeaveRequestRecord {
+  id: string;
+  applicantId: string;
+  employeeId: string;
+  applicantName: string;
+  applicantRole: Role;
+  leaveType: LeaveType;
+  startDate: string;
+  endDate: string;
+  requestedDays: number;
+  reason: string;
+  status: LeaveStatus;
+  decidedByName: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  attachmentId: string | null;
+  attachmentName: string | null;
+  createdAt: string;
+}
+
+export interface LeavePolicy {
+  paidDaysPerYear: number;
+  sickDaysPerYear: number;
+  sickCertificateAfterDays: number;
+}
+
 export interface WorkforceSummary {
   total: number;
   present: number;

@@ -6,6 +6,7 @@ node_modules/
 frontend/dist/
 backend/target/
 backend/uploads/
+uploads/
 backend/logs/
 *.log
 .idea/
