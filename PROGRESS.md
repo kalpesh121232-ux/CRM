@@ -51,7 +51,7 @@
 
 - **Done:** reviewed the Phase 7–8 changes for exploitable vulnerabilities (none found); added provider-neutral deployment, release, backup, and monitoring guidance; documented setup and API behavior; added audited Admin revocation for active, unused collection links.
 - **Tested:** final `mvn -f backend/pom.xml verify` against local MySQL passed (34 tests, no failures or errors), including revocation and rejection of revoked links. Frontend typecheck, lint, and production build passed; lint reports the existing AuthContext Fast Refresh warning. `git diff --check` passed.
-- **Remaining:** hosted GitHub Actions has not yet been observed; AWS deployment remains excluded.
+- **Remaining:** AWS deployment remains excluded. GitHub Actions passed for the Phase 9 implementation commit.
 
 ## Remaining phases
 
@@ -64,4 +64,4 @@
 | 6 | Projects, tasks, daily reports, and scope enforcement | Done; tested locally |
 | 7 | Complaints, performance, hiring, onboarding, and uploads | Done; tested locally |
 | 8 | Accounts and Executive Collection | Done; tested locally |
-| 9 | Security review, full testing, operations/deployment docs | Done; hosted CI not yet observed; AWS deployment excluded |
+| 9 | Security review, full testing, operations/deployment docs | Done; hosted CI passed; AWS deployment excluded |
