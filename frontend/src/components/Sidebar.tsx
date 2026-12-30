@@ -1,4 +1,4 @@
-import { Bell, CalendarDays, ClipboardList, Clock, HandCoins, KeyRound, LayoutDashboard, ListChecks, MessageSquare, MessageSquareWarning, TrendingUp, UserPlus, UserRound, Users, UsersRound, Wallet, X } from 'lucide-react';
+import { Bell, CalendarDays, ClipboardList, Clock, HandCoins, KeyRound, LayoutDashboard, ListChecks, MessageSquare, MessageSquareWarning, Radio, TrendingUp, UserPlus, UserRound, Users, UsersRound, Wallet, X } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { NavLink } from 'react-router-dom';
 import type { Role } from '../types';
@@ -16,6 +16,7 @@ const navigation: NavigationItem[] = [
   { label: 'Dashboard', path: '/', icon: LayoutDashboard, roles: ALL_ROLES },
   { label: 'Notifications', path: '/notifications', icon: Bell, roles: ALL_ROLES },
   { label: 'Messages', path: '/messages', icon: MessageSquare, roles: ALL_ROLES },
+  { label: 'Company feed', path: '/feed', icon: Radio, roles: ALL_ROLES },
   { label: 'Hiring', path: '/hiring', icon: UserPlus, roles: ['ADMIN', 'HR'] },
   { label: 'Onboarding', path: '/onboarding', icon: ClipboardList, roles: ['ADMIN', 'HR'] },
   { label: 'Leave management', path: '/leave', icon: CalendarDays, roles: ALL_ROLES },

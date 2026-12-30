@@ -1,8 +1,9 @@
-import type { AttendanceHistory, AttendancePolicy, AttendanceReview, AttendanceSummary, AttendanceTeamMember, AuthResponse, CalendarDay, DashboardData, LeaveBalance, LeavePolicy, LeaveRequestRecord, LeaveStatus, LeaveType, SetupPayload, UserCreatePayload, UserProfile, UserUpdatePayload } from '../types';
+import type { AttendanceHistory, AttendancePolicy, AttendanceReview, AttendanceSummary, AttendanceTeamMember, AuthResponse, CalendarDay, ChatMessage, ConversationSummary, DashboardData, DirectoryUser, FeedRecord, LeaveBalance, LeavePolicy, LeaveRequestRecord, LeaveStatus, LeaveType, NotificationItem, SetupPayload, UnreadCounts, UserCreatePayload, UserProfile, UserUpdatePayload } from '../types';
 
 export type ApiError = Error & { status?: number };
 
 const apiBaseUrl = ((import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8080/api').replace(/\/$/, '');
+export const webSocketUrl = `${apiBaseUrl.replace(/\/api$/, '').replace(/^http/, 'ws')}/ws`;
 
 async function request<T>(path: string, token?: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
@@ -109,6 +110,41 @@ export const api = {
     request<LeavePolicy>('/leave/policy', token, { method: 'PUT', body: JSON.stringify(policy) }),
   leaveAttachment: (token: string, attachmentId: string) =>
     download(`/leave/attachments/${encodeURIComponent(attachmentId)}`, token),
+  conversations: (token: string) => request<ConversationSummary[]>('/messages/conversations', token),
+  messageDirectory: (token: string) => request<DirectoryUser[]>('/messages/directory', token),
+  openConversation: (token: string, recipientId: string) =>
+    request<ConversationSummary>('/messages/conversations', token, {
+      method: 'POST',
+      body: JSON.stringify({ recipientId }),
+    }),
+  conversationMessages: (token: string, conversationId: string) =>
+    request<ChatMessage[]>(`/messages/conversations/${encodeURIComponent(conversationId)}`, token),
+  sendMessage: (token: string, conversationId: string, body: string, attachment?: File) => {
+    const form = new FormData();
+    form.append('body', body);
+    if (attachment) form.append('attachment', attachment);
+    return request<ChatMessage>(`/messages/conversations/${encodeURIComponent(conversationId)}`, token, {
+      method: 'POST',
+      body: form,
+    });
+  },
+  messageAttachment: (token: string, attachmentId: string) =>
+    download(`/messages/attachments/${encodeURIComponent(attachmentId)}`, token),
+  markMessageRead: (token: string, messageId: string) =>
+    request<void>(`/messages/${encodeURIComponent(messageId)}/read`, token, { method: 'PUT' }),
+  notifications: (token: string) => request<NotificationItem[]>('/notifications', token),
+  unreadCounts: (token: string) => request<UnreadCounts>('/notifications/unread-count', token),
+  markNotificationRead: (token: string, id: string) =>
+    request<void>(`/notifications/${encodeURIComponent(id)}/read`, token, { method: 'PUT' }),
+  markAllNotificationsRead: (token: string) =>
+    request<void>('/notifications/read-all', token, { method: 'PUT' }),
+  feed: (token: string) => request<FeedRecord[]>('/feed', token),
+  createFeed: (
+    token: string,
+    payload: { title: string; startsAt: string; place: string; description: string }
+  ) => request<FeedRecord>('/feed', token, { method: 'POST', body: JSON.stringify(payload) }),
+  deleteFeed: (token: string, id: string) =>
+    request<void>(`/feed/${encodeURIComponent(id)}`, token, { method: 'DELETE' }),
 };
 
 async function download(path: string, token: string, accept = 'application/octet-stream'): Promise<Blob> {

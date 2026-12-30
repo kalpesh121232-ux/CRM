@@ -21,11 +21,18 @@ public class DashboardService {
 
     private final AttendanceService attendance;
     private final AttendancePolicyService policies;
+    private final CommunicationService communication;
     private final Clock clock;
 
-    public DashboardService(AttendanceService attendance, AttendancePolicyService policies, Clock clock) {
+    public DashboardService(
+            AttendanceService attendance,
+            AttendancePolicyService policies,
+            CommunicationService communication,
+            Clock clock
+    ) {
         this.attendance = attendance;
         this.policies = policies;
+        this.communication = communication;
         this.clock = clock;
     }
 
@@ -45,7 +52,16 @@ public class DashboardService {
         long present = team.stream().filter(member -> member.status().equals("Present")).count();
         long absent = team.stream().filter(member -> member.status().equals("Absent")).count();
         WorkforceSummaryResponse workforce = new WorkforceSummaryResponse(team.size(), present, absent, 0, 0);
-        List<FeedItemResponse> feed = List.of();
+        List<FeedItemResponse> feed = communication.feed().stream()
+                .map(item -> new FeedItemResponse(
+                        item.id(),
+                        item.title(),
+                        item.startsAt().toLocalDate(),
+                        item.startsAt().toLocalTime().toString(),
+                        item.place(),
+                        item.description()
+                ))
+                .toList();
         return new DashboardResponse(greeting, attendance.summary(principal), workforce, feed, team);
     }
 

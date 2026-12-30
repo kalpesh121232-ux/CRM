@@ -137,6 +137,61 @@ export interface FeedItem {
   description?: string;
 }
 
+export interface FeedRecord {
+  id: string;
+  authorName: string;
+  title: string;
+  startsAt: string;
+  place: string;
+  description: string;
+  createdAt: string;
+}
+
+export interface ConversationSummary {
+  id: string;
+  name: string | null;
+  kind: 'GENERAL' | 'PRIVATE';
+  otherUserName: string | null;
+  unreadCount: number;
+  lastMessage: string | null;
+  lastMessageAt: string | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  senderName: string;
+  body: string;
+  sentAt: string;
+  deliveredAt: string | null;
+  readAt: string | null;
+  attachmentId: string | null;
+  attachmentName: string | null;
+  attachmentType: string | null;
+}
+
+export interface NotificationItem {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  link: string | null;
+  createdAt: string;
+  readAt: string | null;
+}
+
+export interface UnreadCounts {
+  messages: number;
+  notifications: number;
+}
+
+export interface DirectoryUser {
+  id: string;
+  displayName: string;
+  role: Role;
+}
+
 export interface DashboardData {
   greeting: string;
   attendance: AttendanceSummary;

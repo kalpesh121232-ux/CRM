@@ -13,6 +13,7 @@ import com.sargsoftech.sargcrm.repository.LeaveRequestRepository;
 import com.sargsoftech.sargcrm.repository.UserAccountRepository;
 import com.sargsoftech.sargcrm.security.UserPrincipal;
 import com.sargsoftech.sargcrm.service.LeaveService;
+import com.sargsoftech.sargcrm.service.CommunicationService;
 import com.sargsoftech.sargcrm.service.OfficeCalendarService;
 import com.sargsoftech.sargcrm.service.PrivateFileStorageService;
 import org.junit.jupiter.api.AfterEach;
@@ -44,6 +45,9 @@ class LeaveIntegrationTest {
 
     @Autowired
     private LeaveService leave;
+
+    @Autowired
+    private CommunicationService communication;
 
     @Autowired
     private OfficeCalendarService calendar;
@@ -95,6 +99,8 @@ class LeaveIntegrationTest {
     @AfterEach
     void cleanUp() {
         clearLeaveData();
+        jdbcTemplate.update("DELETE FROM notifications WHERE user_id IN (?, ?, ?, ?)",
+                employee.getId(), hr.getId(), admin.getId(), otherEmployee.getId());
         jdbcTemplate.update("DELETE FROM audit_logs WHERE actor_id IN (?, ?, ?, ?)",
                 employee.getId(), hr.getId(), admin.getId(), otherEmployee.getId());
         jdbcTemplate.update("DELETE FROM office_calendar_days WHERE created_by IN (?, ?, ?, ?)",
@@ -136,6 +142,8 @@ class LeaveIntegrationTest {
         assertThat(approvedBalance.usedDays()).isEqualTo(1);
         assertThat(approvedBalance.pendingDays()).isZero();
         assertThat(approvedBalance.availableDays()).isEqualTo(11);
+        assertThat(communication.notifications(employeePrincipal))
+                .anySatisfy(notification -> assertThat(notification.type()).isEqualTo("LEAVE"));
     }
 
     @Test

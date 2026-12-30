@@ -51,6 +51,7 @@ public class LeaveService {
     private final OfficeCalendarService calendar;
     private final PrivateFileStorageService fileStorage;
     private final AuditService auditService;
+    private final CommunicationService communication;
     private final Clock clock;
 
     public LeaveService(
@@ -62,6 +63,7 @@ public class LeaveService {
             OfficeCalendarService calendar,
             PrivateFileStorageService fileStorage,
             AuditService auditService,
+            CommunicationService communication,
             Clock clock
     ) {
         this.requests = requests;
@@ -72,6 +74,7 @@ public class LeaveService {
         this.calendar = calendar;
         this.fileStorage = fileStorage;
         this.auditService = auditService;
+        this.communication = communication;
         this.clock = clock;
     }
 
@@ -240,6 +243,13 @@ public class LeaveService {
         request.decide(decision.status(), approver, clock.instant(), note);
         requests.save(request);
         auditService.record(actor.id(), "LEAVE_REQUEST_" + decision.status().name(), "leave_request", request.getId());
+        communication.notifyUser(
+                request.getApplicant().getId(),
+                "LEAVE",
+                decision.status() == LeaveStatus.APPROVED ? "Leave approved" : "Leave rejected",
+                note == null ? "Your leave request was " + decision.status().name().toLowerCase() : note,
+                "/leave"
+        );
         return toResponse(request);
     }
 

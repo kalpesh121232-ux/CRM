@@ -55,4 +55,25 @@ Attendance instants are stored in UTC and evaluated in `Asia/Kolkata`. Default w
 
 Paid leave must start in the future; sick leave may start today. Overlapping pending/approved requests and requests over the yearly balance are rejected. Only working days count: Sundays, off Saturdays, and holidays are excluded, while explicitly working Saturdays count. Sick leave longer than the configured certificate threshold requires a PDF, PNG, or JPEG certificate (maximum 5 MB); files are stored outside the web root under random names. Pending requests reserve allowance, approvals update balances transactionally, and cross-year requests allocate days to each year's balance.
 
+## Messages, notifications, and feed
+
+| Method | Route | Access |
+|---|---|---|
+| GET | `/api/messages/conversations` | Authenticated; General Chat and conversations the user belongs to |
+| GET | `/api/messages/directory` | Authenticated; active users' names, IDs, and roles only |
+| POST | `/api/messages/conversations` | Authenticated; opens or reuses a one-to-one private conversation |
+| GET | `/api/messages/conversations/{conversationId}` | Conversation members only; records delivery when retrieved |
+| POST | `/api/messages/conversations/{conversationId}` | Conversation members only; multipart `body` and optional `attachment` |
+| PUT | `/api/messages/{messageId}/read` | Message recipient only |
+| GET | `/api/messages/attachments/{attachmentId}` | Conversation members only; private non-cacheable download |
+| GET | `/api/notifications` | Authenticated; current user's latest 200 notifications |
+| GET | `/api/notifications/unread-count` | Authenticated; own message and notification counts |
+| PUT | `/api/notifications/{id}/read` | Notification owner |
+| PUT | `/api/notifications/read-all` | Authenticated; marks own notifications read |
+| GET | `/api/feed` | Authenticated |
+| POST | `/api/feed` | Admin, HR, or Project Manager |
+| DELETE | `/api/feed/{id}` | Admin, HR, or Project Manager |
+
+Messages support images and PDF/Office files up to 5 MB, checked by extension, MIME type, and file signature; files use random names outside the web root. Private conversations are participant-only on both the API and downloads. Delivery/read receipts and unread counts are persisted. STOMP connects at `/ws` using a `Bearer` access token in the CONNECT `Authorization` header. Only `/user/queue/messages`, `/user/queue/notifications`, and `/user/queue/feed` subscriptions are accepted; events are emitted after database commit. Clients refetch persisted records after reconnect.
+
 Database changes belong in versioned Flyway migrations under `backend/src/main/resources/db/migration`. Never use Hibernate schema generation to update the database.

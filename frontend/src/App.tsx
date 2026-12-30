@@ -10,6 +10,9 @@ import { AccountPage } from './pages/AccountPage';
 import { AttendancePage } from './pages/AttendancePage';
 import { CalendarPage } from './pages/CalendarPage';
 import { LeavePage } from './pages/LeavePage';
+import { MessagesPage } from './pages/MessagesPage';
+import { NotificationsPage } from './pages/NotificationsPage';
+import { FeedPage } from './pages/FeedPage';
 import type { ReactNode } from 'react';
 import type { Role } from './types';
 
@@ -17,8 +20,6 @@ const ALL_ROLES: Role[] = ['ADMIN', 'HR', 'PROJECT_MANAGER', 'TEAM_LEADER', 'EMP
 const MANAGER_ROLES: Role[] = ['ADMIN', 'HR', 'PROJECT_MANAGER', 'TEAM_LEADER'];
 
 const moduleRoutes: Array<{ path: string; roles?: Role[] }> = [
-  { path: 'notifications', roles: ALL_ROLES },
-  { path: 'messages', roles: ALL_ROLES },
   { path: 'hiring', roles: ['ADMIN', 'HR'] },
   { path: 'onboarding', roles: ['ADMIN', 'HR'] },
   { path: 'tasks', roles: ALL_ROLES },
@@ -68,6 +69,9 @@ function AppRoutes() {
       <Route path="/attendance-overview" element={<ProtectedRoute roles={['ADMIN', 'HR']}><AttendancePage teamMode /></ProtectedRoute>} />
       <Route path="/calendar" element={<ProtectedRoute roles={['ADMIN', 'HR']}><CalendarPage /></ProtectedRoute>} />
       <Route path="/leave" element={<ProtectedRoute roles={ALL_ROLES}><LeavePage /></ProtectedRoute>} />
+      <Route path="/notifications" element={<ProtectedRoute roles={ALL_ROLES}><NotificationsPage /></ProtectedRoute>} />
+      <Route path="/messages" element={<ProtectedRoute roles={ALL_ROLES}><MessagesPage /></ProtectedRoute>} />
+      <Route path="/feed" element={<ProtectedRoute roles={ALL_ROLES}><FeedPage /></ProtectedRoute>} />
       {moduleRoutes.map((route) => (
         <Route
           key={route.path}
