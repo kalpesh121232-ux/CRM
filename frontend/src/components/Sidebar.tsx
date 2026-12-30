@@ -38,7 +38,7 @@ interface SidebarProps {
 
 export function Sidebar({ role, collapsed, onToggle, onClose }: SidebarProps) {
   return (
-    <div className={`sidebar-layer${collapsed ? ' sidebar-collapsed' : ''}${onClose ? '' : ''}`}>
+    <div className={`sidebar-layer${collapsed ? ' sidebar-collapsed' : ''}`}>
       <aside className="sidebar">
         <div className="sidebar-topline" />
         <div className="sidebar-brand">

@@ -12,7 +12,7 @@ async function request<T>(path: string, token?: string, init: RequestInit = {}):
   let response: Response;
   try {
     response = await fetch(`${apiBaseUrl}${path}`, { ...init, headers });
-  } catch (cause) {
+  } catch {
     const error = new Error('Cannot connect to server') as ApiError;
     error.status = 0;
     throw error;

@@ -1,4 +1,4 @@
-import { ArrowRight, Bell, CalendarDays, ClipboardList, Clock, HandCoins, LayoutDashboard, ListChecks, MessageSquare, MessageSquareWarning, ShieldCheck, TrendingUp, UserPlus, Users, UsersRound, Wallet } from 'lucide-react';
+import { ArrowRight, Bell, CalendarDays, ClipboardList, Clock, HandCoins, ListChecks, MessageSquare, MessageSquareWarning, ShieldCheck, TrendingUp, UserPlus, Users, UsersRound, Wallet } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { useLocation } from 'react-router-dom';
 import { EmptyState } from '../components/StatusState';
