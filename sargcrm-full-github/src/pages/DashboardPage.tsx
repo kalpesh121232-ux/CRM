@@ -1,0 +1,151 @@
+import { CalendarDays, CheckCircle2, Clock, TrendingUp, Users, UsersRound } from 'lucide-react';
+import { useCallback, useEffect, useState, type ComponentType } from 'react';
+import { api } from '../api/client';
+import { useAuth } from '../auth/AuthContext';
+import { StatusState } from '../components/StatusState';
+import type { DashboardData } from '../types';
+
+function duration(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  const h = String(Math.floor(safe / 3600)).padStart(2, '0');
+  const m = String(Math.floor((safe % 3600) / 60)).padStart(2, '0');
+  const s = String(safe % 60).padStart(2, '0');
+  return `${h}:${m}:${s}`;
+}
+
+function hours(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(safe / 3600)}h ${Math.floor((safe % 3600) / 60)}m`;
+}
+
+function StatCard({ label, value, caption, icon: Icon, accent }: { label: string; value: string | number; caption: string; icon: ComponentType<{ size?: number | string }>; accent: string }) {
+  return (
+    <div className={`stat-card stat-${accent}`}>
+      <div className="stat-icon"><Icon size={18} /></div>
+      <div>
+        <span className="stat-label">{label}</span>
+        <strong className="stat-value">{value}</strong>
+        <span className="stat-caption">{caption}</span>
+      </div>
+    </div>
+  );
+}
+
+function PanelHeading({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <div className="panel-heading">
+      <div>
+        <h2>{title}</h2>
+        <p>{subtitle}</p>
+      </div>
+    </div>
+  );
+}
+
+export function DashboardPage() {
+  const { token, user } = useAuth();
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [now, setNow] = useState(() => Date.now());
+
+  const load = useCallback(async () => {
+    if (!token) return;
+    setLoading(true);
+    setError('');
+    try {
+      setData(await api.dashboard(token));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Cannot connect to server');
+    } finally {
+      setLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  if (loading) return <StatusState loading />;
+  if (error || !data) return <StatusState message={error ? `${error}. Start the CRM server to load live records. No sample records are shown in this preview.` : undefined} onRetry={() => void load()} />;
+
+  const { attendance, workforce, feed } = data;
+  const liveSeconds = attendance.regularSecondsToday + (attendance.checkedIn && attendance.startedAt ? Math.floor((now - new Date(attendance.startedAt).getTime()) / 1000) : 0);
+  const weekPercent = attendance.weeklyTargetSeconds > 0 ? Math.min(100, Math.round((attendance.regularSecondsThisWeek / attendance.weeklyTargetSeconds) * 100)) : 0;
+
+  return (
+    <div className="page-stack">
+      <div className="welcome-row">
+        <div>
+          <p className="eyebrow">Live workspace overview</p>
+          <h1>{data.greeting || `Welcome, ${user?.displayName ?? 'there'}.`}</h1>
+          <p className="muted">All figures load from your CRM server — nothing on this page is sample data.</p>
+        </div>
+        <button type="button" className="button button-secondary"><CalendarDays size={15} /> Office calendar</button>
+      </div>
+
+      <section className="attendance-hero">
+        <div className="attendance-live">
+          <p className="hero-eyebrow">Attendance tracker · LIVE</p>
+          <strong>{duration(liveSeconds)}</strong>
+          <p>{attendance.checkedIn ? 'Open session' : 'No open session'} · {hours(attendance.regularSecondsThisWeek)} regular this week</p>
+          <button type="button" className="button button-success">{attendance.checkedIn ? 'Check out' : 'Check in'}</button>
+        </div>
+        <div className="attendance-week">
+          <div className="week-days">
+            {attendance.week.map((day) => (
+              <span key={day.date}>
+                <b>{new Date(day.date).getDate()}</b>
+                <small>{day.status}</small>
+              </span>
+            ))}
+          </div>
+          <div className="progress-track"><i style={{ width: `${weekPercent}%` }} /></div>
+          <div className="attendance-meta">
+            <span>{hours(attendance.regularSecondsThisWeek)} regular</span>
+            <span>{hours(attendance.overtimeSecondsThisWeek)} overtime</span>
+            <span>{weekPercent}% of weekly target</span>
+          </div>
+        </div>
+      </section>
+
+      <div className="stat-grid">
+        <StatCard label="Total workforce" value={workforce.total} caption="Active employees" icon={UsersRound} accent="blue" />
+        <StatCard label="Present today" value={workforce.present} caption="Checked in" icon={CheckCircle2} accent="green" />
+        <StatCard label="Absent today" value={workforce.absent} caption="Not checked in" icon={Users} accent="orange" />
+        <StatCard label="Pending approvals" value={workforce.pendingApprovals} caption="Awaiting action" icon={Clock} accent="pink" />
+      </div>
+
+      <div className="dashboard-grid">
+        <section className="panel">
+          <PanelHeading title="Team status" subtitle="Live team records are served by your CRM backend." />
+          <div className="server-table-placeholder">
+            <TrendingUp size={18} />
+            <p>Team records are ready for your server. Connect the CRM backend to see live rows here.</p>
+          </div>
+        </section>
+        <section className="panel">
+          <PanelHeading title="Daily feed" subtitle="Updates, decisions and upcoming events." />
+          {feed.length === 0 ? (
+            <p className="muted">No feed updates for today.</p>
+          ) : (
+            <ul className="feed-list">
+              {feed.map((item) => (
+                <li key={item.id}>
+                  <strong>{item.title}</strong>
+                  <span>{item.date}{item.time ? ` · ${item.time}` : ''}{item.place ? ` · ${item.place}` : ''}</span>
+                  {item.description && <p>{item.description}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
