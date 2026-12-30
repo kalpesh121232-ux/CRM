@@ -366,6 +366,7 @@ export interface CollectionLink {
   category: 'BUSINESS' | 'GP' | 'OTHER';
   expiresAt: string;
   usedAt: string | null;
+  revokedAt: string | null;
   createdAt: string;
   submissionId: string | null;
 }

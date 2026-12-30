@@ -8,7 +8,7 @@ public final class CollectionResponses {
     }
 
     public record Link(
-            String id, String title, String category, Instant expiresAt, Instant usedAt,
+            String id, String title, String category, Instant expiresAt, Instant usedAt, Instant revokedAt,
             Instant createdAt, String submissionId
     ) {
     }

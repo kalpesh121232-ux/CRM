@@ -61,6 +61,16 @@ export function CollectionPage() {
     }
   }
 
+  async function revokeLink(link: CollectionLink) {
+    if (!token || !window.confirm(`Revoke the unused link "${link.title}"?`)) return;
+    try {
+      await api.revokeCollectionLink(token, link.id);
+      await load();
+    } catch (cause) {
+      setError(message(cause, 'Collection link could not be revoked'));
+    }
+  }
+
   if (loading) return <StatusState loading />;
   const submissionUrl = newLink
     ? `${window.location.origin}/collection/submit/${encodeURIComponent(newLink.token)}`
@@ -85,10 +95,15 @@ export function CollectionPage() {
     </section>}
     <section className="panel"><h2>Issued links</h2>
       {links.length === 0 ? <p className="muted">No collection links have been issued.</p> : <div className="table-scroll"><table className="data-table">
-        <thead><tr><th>Title</th><th>Category</th><th>Created</th><th>Expires</th><th>Status</th></tr></thead>
+        <thead><tr><th>Title</th><th>Category</th><th>Created</th><th>Expires</th><th>Status</th><th>Action</th></tr></thead>
         <tbody>{links.map((link) => <tr key={link.id}><td>{link.title}</td><td>{link.category}</td>
           <td>{new Date(link.createdAt).toLocaleString()}</td><td>{new Date(link.expiresAt).toLocaleString()}</td>
-          <td>{link.usedAt ? `Used ${new Date(link.usedAt).toLocaleString()}` : 'Unused'}</td></tr>)}</tbody>
+          <td>{link.usedAt ? `Used ${new Date(link.usedAt).toLocaleString()}`
+            : link.revokedAt ? `Revoked ${new Date(link.revokedAt).toLocaleString()}`
+              : new Date(link.expiresAt) <= new Date() ? 'Expired' : 'Unused'}</td>
+          <td>{!link.usedAt && !link.revokedAt && new Date(link.expiresAt) > new Date()
+            && <button className="button button-secondary" type="button" onClick={() => void revokeLink(link)}>Revoke</button>}</td>
+        </tr>)}</tbody>
       </table></div>}
     </section>
     <section className="panel"><h2>Received submissions</h2>

@@ -259,6 +259,8 @@ export const api = {
   }) => request<CreatedCollectionLink>('/collection/links', token, {
     method: 'POST', body: JSON.stringify(payload),
   }),
+  revokeCollectionLink: (token: string, linkId: string) =>
+    request<void>(`/collection/links/${encodeURIComponent(linkId)}`, token, { method: 'DELETE' }),
   collectionSubmissions: (token: string) => request<CollectionSubmission[]>('/collection/submissions', token),
   collectionFile: (token: string, fileId: string) => download(`/collection/files/${encodeURIComponent(fileId)}`, token),
   publicCollectionForm: (token: string) =>

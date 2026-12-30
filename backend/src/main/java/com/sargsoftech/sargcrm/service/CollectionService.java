@@ -75,14 +75,33 @@ public class CollectionService {
     public List<CollectionResponses.Link> links(UserPrincipal actor) {
         requireAdmin(actor);
         return jdbc.query("""
-                SELECT l.id, l.title, l.category, l.expires_at, l.used_at, l.created_at, s.id AS submission_id
+                SELECT l.id, l.title, l.category, l.expires_at, l.used_at, l.revoked_at,
+                       l.created_at, s.id AS submission_id
                 FROM collection_links l LEFT JOIN collection_submissions s ON s.link_id = l.id
                 ORDER BY l.created_at DESC
                 """, (rs, row) -> new CollectionResponses.Link(
                 rs.getString("id"), rs.getString("title"), rs.getString("category"),
                 instant(rs.getTimestamp("expires_at")), instant(rs.getTimestamp("used_at")),
-                instant(rs.getTimestamp("created_at")), rs.getString("submission_id")
+                instant(rs.getTimestamp("revoked_at")), instant(rs.getTimestamp("created_at")),
+                rs.getString("submission_id")
         ));
+    }
+
+    @Transactional
+    public void revokeLink(String linkId, UserPrincipal actor) {
+        requireAdmin(actor);
+        Instant now = clock.instant();
+        int changed = jdbc.update("""
+                UPDATE collection_links SET revoked_at = ?
+                WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?
+                """, Timestamp.from(now), linkId, Timestamp.from(now));
+        if (changed == 0) {
+            boolean linkExists = Boolean.TRUE.equals(jdbc.queryForObject(
+                    "SELECT EXISTS (SELECT 1 FROM collection_links WHERE id = ?)", Boolean.class, linkId));
+            if (!linkExists) throw new ApiException(HttpStatus.NOT_FOUND, "Collection link not found");
+            throw new ApiException(HttpStatus.CONFLICT, "Only active, unused collection links can be revoked");
+        }
+        audit.record(actor.id(), "COLLECTION_LINK_REVOKED", "collection_link", linkId);
     }
 
     @Transactional(readOnly = true)
@@ -90,7 +109,7 @@ public class CollectionService {
         if (token == null || token.length() < 40 || token.length() > 100) throw unavailable();
         return jdbc.query("""
                 SELECT title, category, expires_at FROM collection_links
-                WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?
+                WHERE token_hash = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?
                 """, (rs, row) -> new CollectionResponses.PublicForm(
                 rs.getString("title"), rs.getString("category"), instant(rs.getTimestamp("expires_at"))
         ), tokenHash(token), Timestamp.from(clock.instant())).stream().findFirst().orElseThrow(this::unavailable);
@@ -104,12 +123,14 @@ public class CollectionService {
     ) {
         if (token == null || token.length() < 40 || token.length() > 100) throw unavailable();
         LinkAccess link = jdbc.query("""
-                SELECT id, title, category, expires_at, used_at FROM collection_links
+                SELECT id, title, category, expires_at, used_at, revoked_at FROM collection_links
                 WHERE token_hash = ? FOR UPDATE
                 """, rs -> rs.next() ? new LinkAccess(rs.getString("id"), rs.getString("title"),
                 rs.getString("category"), instant(rs.getTimestamp("expires_at")),
-                instant(rs.getTimestamp("used_at"))) : null, tokenHash(token));
-        if (link == null || link.usedAt() != null || !link.expiresAt().isAfter(clock.instant())) throw unavailable();
+                instant(rs.getTimestamp("used_at")), instant(rs.getTimestamp("revoked_at"))) : null,
+                tokenHash(token));
+        if (link == null || link.usedAt() != null || link.revokedAt() != null
+                || !link.expiresAt().isAfter(clock.instant())) throw unavailable();
         if (photo != null) validatePhoto(photo);
         String id = UUID.randomUUID().toString();
         jdbc.update("""
@@ -229,7 +250,9 @@ public class CollectionService {
         return value == null ? null : value.toInstant();
     }
 
-    private record LinkAccess(String id, String title, String category, Instant expiresAt, Instant usedAt) {
+    private record LinkAccess(
+            String id, String title, String category, Instant expiresAt, Instant usedAt, Instant revokedAt
+    ) {
     }
 
     private record CollectionFile(String storedName, String originalName, String contentType) {

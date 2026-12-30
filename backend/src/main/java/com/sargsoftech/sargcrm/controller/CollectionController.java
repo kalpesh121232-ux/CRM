@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -47,6 +48,15 @@ public class CollectionController {
             @AuthenticationPrincipal UserPrincipal actor
     ) {
         return collection.createLink(request, actor);
+    }
+
+    @DeleteMapping("/collection/links/{linkId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void revokeLink(
+            @PathVariable String linkId,
+            @AuthenticationPrincipal UserPrincipal actor
+    ) {
+        collection.revokeLink(linkId, actor);
     }
 
     @GetMapping("/collection/submissions")

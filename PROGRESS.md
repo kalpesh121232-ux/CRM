@@ -32,20 +32,26 @@
 ## Phase 6 — Projects, tasks, daily reports, and scope enforcement
 
 - **Done:** added project and module management, scoped project visibility, member-assigned tasks, task status and comments, daily reports with blockers and next plans, project/task/report attachments, and private file downloads. Admins, project managers, team leaders, and employees see only the projects and records their role permits; employees can update only their assigned tasks and see only their own reports.
-- **Tested:** Java 21 `mvn verify` against local MySQL 8 passed (29 tests total), including project/task/report scope, unauthorized assignees and outsiders, status changes, duplicate daily reports, attachment access, and manager-only project creation. Frontend typecheck, lint, and production build passed; lint reports the existing AuthContext Fast Refresh warning.
+- **Tested:** `mvn verify` against local MySQL 8 passed (29 tests total), including project/task/report scope, unauthorized assignees and outsiders, status changes, duplicate daily reports, attachment access, and manager-only project creation. Frontend typecheck, lint, and production build passed; lint reports the existing AuthContext Fast Refresh warning.
 - **Remaining:** Phases 7–9. Hosted GitHub Actions has not yet been observed.
 
 ## Phase 7 — Complaints, performance, hiring, onboarding, and uploads
 
 - **Done:** added anonymous complaints with Admin/HR review and resolution; role-scoped performance summaries and project-bound manager reviews; an Admin/HR candidate pipeline with validated private resume uploads; and employee onboarding checklists with private document uploads. Employees can view and complete their own onboarding items; project managers and team leaders can review only staff on their projects.
-- **Tested:** Java 21 `mvn verify` against local MySQL 8 passed (32 tests total), including complaint identity privacy and workflow authorization, project-scoped performance reviews, candidate pipeline restrictions, onboarding completion, and private file access. Frontend typecheck, lint, and production build passed; lint reports the existing AuthContext Fast Refresh warning.
+- **Tested:** `mvn verify` against local MySQL 8 passed (32 tests total), including complaint identity privacy and workflow authorization, project-scoped performance reviews, candidate pipeline restrictions, onboarding completion, and private file access. Frontend typecheck, lint, and production build passed; lint reports the existing AuthContext Fast Refresh warning.
 - **Remaining:** Phases 8–9. Hosted GitHub Actions has not yet been observed.
 
 ## Phase 8 — Accounts and Executive Collection
 
 - **Done:** added Admin-only company accounts, an append-only income/expense ledger with derived balances and audited writes, date-bounded summaries, expiring one-time public collection links stored only as SHA-256 hashes, public business/GP intake, and private PNG/JPEG attachments. Link consumption and submission creation are transactional; the public form and received data are cache-disabled.
-- **Tested:** Java 21 `mvn verify` against local MySQL 8 passed (33 tests total), including Admin-only finance access, balance calculations, hashed tokens, unauthenticated public form access, single-use submission, and private photo authorization. Frontend typecheck, lint, and production build passed; lint reports the existing AuthContext Fast Refresh warning.
+- **Tested:** `mvn verify` against local MySQL 8 passed (33 tests total), including Admin-only finance access, balance calculations, hashed tokens, unauthenticated public form access, single-use submission, and private photo authorization. Frontend typecheck, lint, and production build passed; lint reports the existing AuthContext Fast Refresh warning.
 - **Remaining:** Phase 9. Hosted GitHub Actions has not yet been observed; AWS deployment remains excluded.
+
+## Phase 9 — Security review and operations
+
+- **Done:** reviewed the Phase 7–8 changes for exploitable vulnerabilities (none found); added provider-neutral deployment, release, backup, and monitoring guidance; documented setup and API behavior; added audited Admin revocation for active, unused collection links.
+- **Tested:** final `mvn -f backend/pom.xml verify` against local MySQL passed (34 tests, no failures or errors), including revocation and rejection of revoked links. Frontend typecheck, lint, and production build passed; lint reports the existing AuthContext Fast Refresh warning. `git diff --check` passed.
+- **Remaining:** hosted GitHub Actions has not yet been observed; AWS deployment remains excluded.
 
 ## Remaining phases
 
@@ -58,4 +64,4 @@
 | 6 | Projects, tasks, daily reports, and scope enforcement | Done; tested locally |
 | 7 | Complaints, performance, hiring, onboarding, and uploads | Done; tested locally |
 | 8 | Accounts and Executive Collection | Done; tested locally |
-| 9 | Security review, full testing, operations/deployment docs | In progress; AWS deployment excluded |
+| 9 | Security review, full testing, operations/deployment docs | Done; hosted CI not yet observed; AWS deployment excluded |

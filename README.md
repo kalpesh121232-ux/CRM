@@ -12,3 +12,5 @@ SargCRM is a React/TypeScript application backed by Java 21, Spring Boot, and My
 ## Development
 
 See [docs/setup.md](docs/setup.md) for installing dependencies and configuring local environment variables. CI runs frontend checks and `mvn verify` against MySQL 8.
+
+For provider-neutral release, backup, and recovery procedures, see [docs/operations.md](docs/operations.md).

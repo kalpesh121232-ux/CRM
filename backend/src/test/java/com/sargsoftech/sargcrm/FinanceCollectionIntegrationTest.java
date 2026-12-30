@@ -153,6 +153,21 @@ class FinanceCollectionIntegrationTest {
         assertThatThrownBy(() -> collection.publicForm(link.token())).isInstanceOf(ApiException.class);
     }
 
+    @Test
+    void adminCanRevokeOnlyUnusedCollectionLinks() {
+        var link = collection.createLink(new CollectionLinkRequest("Temporary inquiry", "OTHER", 24),
+                adminPrincipal);
+        assertThatThrownBy(() -> collection.revokeLink(link.id(), hrPrincipal)).isInstanceOf(ApiException.class);
+
+        collection.revokeLink(link.id(), adminPrincipal);
+        assertThat(collection.links(adminPrincipal)).anySatisfy(record -> {
+            assertThat(record.id()).isEqualTo(link.id());
+            assertThat(record.revokedAt()).isNotNull();
+        });
+        assertThatThrownBy(() -> collection.publicForm(link.token())).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> collection.revokeLink(link.id(), adminPrincipal)).isInstanceOf(ApiException.class);
+    }
+
     private UserAccount createUser(UserRole role) {
         String unique = UUID.randomUUID().toString();
         return users.saveAndFlush(UserAccount.create("FIN-" + unique.substring(0, 8),
