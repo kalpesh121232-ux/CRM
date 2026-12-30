@@ -1,4 +1,4 @@
-import type { AttendanceHistory, AttendancePolicy, AttendanceReview, AttendanceSummary, AttendanceTeamMember, AuthResponse, CalendarDay, ChatMessage, ConversationSummary, DailyReport, DashboardData, DirectoryUser, FeedRecord, LeaveBalance, LeavePolicy, LeaveRequestRecord, LeaveStatus, LeaveType, NotificationItem, ProjectFile, ProjectRecord, SetupPayload, TaskComment, TaskRecord, UnreadCounts, UserCreatePayload, UserProfile, UserUpdatePayload } from '../types';
+import type { AttendanceHistory, AttendancePolicy, AttendanceReview, AttendanceSummary, AttendanceTeamMember, AuthResponse, CalendarDay, ChatMessage, ComplaintRecord, ConversationSummary, DailyReport, DashboardData, DirectoryUser, FeedRecord, HiringCandidate, HrFile, LeaveBalance, LeavePolicy, LeaveRequestRecord, LeaveStatus, LeaveType, NotificationItem, OnboardingRecord, PerformanceRecord, ProjectFile, ProjectRecord, SetupPayload, TaskComment, TaskRecord, UnreadCounts, UserCreatePayload, UserProfile, UserUpdatePayload } from '../types';
 
 export type ApiError = Error & { status?: number };
 
@@ -200,12 +200,57 @@ export const api = {
     uploadFile(`/daily-reports/${encodeURIComponent(reportId)}/files`, token, file),
   projectFile: (token: string, fileId: string) =>
     download(`/files/${encodeURIComponent(fileId)}`, token),
+  complaints: (token: string) => request<ComplaintRecord[]>('/complaints', token),
+  submitComplaint: (token: string, payload: {
+    category: string; subject: string; description: string; urgency: ComplaintRecord['urgency']; anonymous: boolean;
+  }) => request<ComplaintRecord>('/complaints', token, { method: 'POST', body: JSON.stringify(payload) }),
+  decideComplaint: (
+    token: string,
+    complaintId: string,
+    status: ComplaintRecord['status'],
+    resolution: string
+  ) => request<ComplaintRecord>(`/complaints/${encodeURIComponent(complaintId)}/decision`, token, {
+    method: 'PUT', body: JSON.stringify({ status, resolution }),
+  }),
+  performance: (token: string) => request<PerformanceRecord[]>('/performance', token),
+  addPerformanceReview: (token: string, userId: string, rating: number, review: string) =>
+    request<PerformanceRecord>(`/performance/${encodeURIComponent(userId)}/reviews`, token, {
+      method: 'POST', body: JSON.stringify({ rating, review }),
+    }),
+  hiringCandidates: (token: string) => request<HiringCandidate[]>('/hiring/candidates', token),
+  createHiringCandidate: (token: string, payload: {
+    fullName: string; email: string; phone: string; jobTitle: string; experienceYears: number; skills: string; source: string;
+  }) => request<HiringCandidate>('/hiring/candidates', token, { method: 'POST', body: JSON.stringify(payload) }),
+  updateHiringStatus: (token: string, candidateId: string, status: HiringCandidate['status']) =>
+    request<HiringCandidate>(`/hiring/candidates/${encodeURIComponent(candidateId)}/status`, token, {
+      method: 'PUT', body: JSON.stringify({ status }),
+    }),
+  candidateFiles: (token: string, candidateId: string) =>
+    request<HrFile[]>(`/hiring/candidates/${encodeURIComponent(candidateId)}/files`, token),
+  uploadCandidateFile: (token: string, candidateId: string, file: File) =>
+    uploadHrFile(`/hiring/candidates/${encodeURIComponent(candidateId)}/files`, token, file),
+  onboardings: (token: string) => request<OnboardingRecord[]>('/onboarding', token),
+  createOnboarding: (token: string, payload: { userId: string; startDate: string; checklist: string[] }) =>
+    request<OnboardingRecord>('/onboarding', token, { method: 'POST', body: JSON.stringify(payload) }),
+  updateOnboardingItem: (token: string, onboardingId: string, itemId: string, completed: boolean) =>
+    request<OnboardingRecord>(`/onboarding/${encodeURIComponent(onboardingId)}/items/${encodeURIComponent(itemId)}`, token, {
+      method: 'PUT', body: JSON.stringify({ completed }),
+    }),
+  uploadOnboardingFile: (token: string, onboardingId: string, file: File) =>
+    uploadHrFile(`/onboarding/${encodeURIComponent(onboardingId)}/files`, token, file),
+  hrFile: (token: string, fileId: string) => download(`/hr/files/${encodeURIComponent(fileId)}`, token),
 };
 
 function uploadFile(path: string, token: string, file: File): Promise<ProjectFile> {
   const form = new FormData();
   form.append('file', file);
   return request<ProjectFile>(path, token, { method: 'POST', body: form });
+}
+
+function uploadHrFile(path: string, token: string, file: File): Promise<HrFile> {
+  const form = new FormData();
+  form.append('file', file);
+  return request<HrFile>(path, token, { method: 'POST', body: form });
 }
 
 async function download(path: string, token: string, accept = 'application/octet-stream'): Promise<Blob> {

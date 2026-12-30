@@ -35,6 +35,12 @@
 - **Tested:** Java 21 `mvn verify` against local MySQL 8 passed (29 tests total), including project/task/report scope, unauthorized assignees and outsiders, status changes, duplicate daily reports, attachment access, and manager-only project creation. Frontend typecheck, lint, and production build passed; lint reports the existing AuthContext Fast Refresh warning.
 - **Remaining:** Phases 7–9. Hosted GitHub Actions has not yet been observed.
 
+## Phase 7 — Complaints, performance, hiring, onboarding, and uploads
+
+- **Done:** added anonymous complaints with Admin/HR review and resolution; role-scoped performance summaries and project-bound manager reviews; an Admin/HR candidate pipeline with validated private resume uploads; and employee onboarding checklists with private document uploads. Employees can view and complete their own onboarding items; project managers and team leaders can review only staff on their projects.
+- **Tested:** Java 21 `mvn verify` against local MySQL 8 passed (32 tests total), including complaint identity privacy and workflow authorization, project-scoped performance reviews, candidate pipeline restrictions, onboarding completion, and private file access. Frontend typecheck, lint, and production build passed; lint reports the existing AuthContext Fast Refresh warning.
+- **Remaining:** Phases 8–9. Hosted GitHub Actions has not yet been observed.
+
 ## Remaining phases
 
 | Phase | Scope | Status |
@@ -44,6 +50,6 @@
 | 4 | Leave policy, balances, applications, and approvals | Done; tested locally |
 | 5 | Messaging, notifications, feed, and real-time events | Done; tested locally |
 | 6 | Projects, tasks, daily reports, and scope enforcement | Done; tested locally |
-| 7 | Complaints, performance, hiring, onboarding, and uploads | In progress |
-| 8 | Accounts and Executive Collection | Not started |
+| 7 | Complaints, performance, hiring, onboarding, and uploads | Done; tested locally |
+| 8 | Accounts and Executive Collection | In progress |
 | 9 | Security review, full testing, operations/deployment docs | Not started; AWS deployment excluded |

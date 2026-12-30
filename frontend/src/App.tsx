@@ -14,19 +14,15 @@ import { MessagesPage } from './pages/MessagesPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { FeedPage } from './pages/FeedPage';
 import { ProjectTaskPage } from './pages/ProjectTaskPage';
+import { PeopleOperationsPage } from './pages/PeopleOperationsPage';
 import type { ReactNode } from 'react';
 import type { Role } from './types';
 
 const ALL_ROLES: Role[] = ['ADMIN', 'HR', 'PROJECT_MANAGER', 'TEAM_LEADER', 'EMPLOYEE'];
-const MANAGER_ROLES: Role[] = ['ADMIN', 'HR', 'PROJECT_MANAGER', 'TEAM_LEADER'];
 
 const moduleRoutes: Array<{ path: string; roles?: Role[] }> = [
-  { path: 'hiring', roles: ['ADMIN', 'HR'] },
-  { path: 'onboarding', roles: ['ADMIN', 'HR'] },
-  { path: 'performance', roles: MANAGER_ROLES },
   { path: 'accounts', roles: ['ADMIN'] },
   { path: 'collection', roles: ['ADMIN'] },
-  { path: 'complaints', roles: ALL_ROLES },
 ];
 
 function ProtectedRoute({ children, roles }: { children: ReactNode; roles?: Role[] }) {
@@ -73,6 +69,10 @@ function AppRoutes() {
       <Route path="/messages" element={<ProtectedRoute roles={ALL_ROLES}><MessagesPage /></ProtectedRoute>} />
       <Route path="/feed" element={<ProtectedRoute roles={ALL_ROLES}><FeedPage /></ProtectedRoute>} />
       <Route path="/tasks" element={<ProtectedRoute roles={['ADMIN', 'PROJECT_MANAGER', 'TEAM_LEADER', 'EMPLOYEE']}><ProjectTaskPage /></ProtectedRoute>} />
+      <Route path="/complaints" element={<ProtectedRoute roles={ALL_ROLES}><PeopleOperationsPage /></ProtectedRoute>} />
+      <Route path="/performance" element={<ProtectedRoute roles={ALL_ROLES}><PeopleOperationsPage /></ProtectedRoute>} />
+      <Route path="/hiring" element={<ProtectedRoute roles={['ADMIN', 'HR']}><PeopleOperationsPage /></ProtectedRoute>} />
+      <Route path="/onboarding" element={<ProtectedRoute roles={ALL_ROLES}><PeopleOperationsPage /></ProtectedRoute>} />
       {moduleRoutes.map((route) => (
         <Route
           key={route.path}

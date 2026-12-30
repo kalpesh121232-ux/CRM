@@ -43,6 +43,7 @@ class AuthenticationIntegrationTest {
         jdbcTemplate.update("DELETE FROM refresh_tokens");
         jdbcTemplate.update("DELETE FROM password_reset_tokens");
         jdbcTemplate.update("DELETE FROM employee_profiles");
+        jdbcTemplate.update("DELETE FROM conversation_members");
         jdbcTemplate.update("DELETE FROM users");
         jdbcTemplate.update("UPDATE setup_state SET initialized = FALSE WHERE id = 1");
     }

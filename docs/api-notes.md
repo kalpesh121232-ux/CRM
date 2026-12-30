@@ -97,4 +97,23 @@ Messages support images and PDF/Office files up to 5 MB, checked by extension, M
 
 Project, task, and daily-report files are limited to 5 MB, signature-checked, and stored outside the web root using random names. Employees can report only on projects they belong to; duplicate reports for the same project and date are rejected.
 
+## Complaints, performance, hiring, and onboarding
+
+| Method | Route | Access |
+|---|---|---|
+| GET/POST | `/api/complaints` | GET returns own complaints; Admin/HR can review all. POST is available to authenticated users |
+| PUT | `/api/complaints/{complaintId}/decision` | Admin or HR |
+| GET | `/api/performance` | Employees see themselves; delivery leads see project members; Admin/HR see all active delivery staff |
+| GET | `/api/performance/{userId}` | Same performance scope as above |
+| POST | `/api/performance/{userId}/reviews` | Admin/HR or a Project Manager/Team Leader with that employee on a managed project; no self-review |
+| GET/POST | `/api/hiring/candidates` | Admin or HR |
+| PUT | `/api/hiring/candidates/{candidateId}/status` | Admin or HR |
+| GET/POST | `/api/hiring/candidates/{candidateId}/files` | Admin or HR; private candidate documents |
+| GET/POST | `/api/onboarding` | Employees see their own record; Admin/HR can list all and create checklists |
+| PUT | `/api/onboarding/{onboardingId}/items/{itemId}` | Onboarding employee or Admin/HR |
+| GET/POST | `/api/onboarding/{onboardingId}/files` | Onboarding employee or Admin/HR |
+| GET | `/api/hr/files/{fileId}` | Admin/HR for candidate documents; onboarding employee or Admin/HR for onboarding documents |
+
+Anonymous complaints do not return the submitter identity, including in the Admin/HR review list. Candidate and onboarding uploads use the same 5 MB signature-validated private file storage as other application attachments. Candidate stages are New, Screening, Interview, Selected, and Rejected; onboarding status is completed only when every checklist item is complete.
+
 Database changes belong in versioned Flyway migrations under `backend/src/main/resources/db/migration`. Never use Hibernate schema generation to update the database.

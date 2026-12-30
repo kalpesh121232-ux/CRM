@@ -258,6 +258,77 @@ export interface ProjectFile {
   targetType: 'PROJECT' | 'TASK' | 'DAILY_REPORT';
 }
 
+export interface ComplaintRecord {
+  id: string;
+  category: string;
+  subject: string;
+  description: string;
+  urgency: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  anonymous: boolean;
+  status: 'OPEN' | 'IN_REVIEW' | 'RESOLVED' | 'CLOSED';
+  resolution: string;
+  submitterName: string | null;
+  submittedAt: string;
+}
+
+export interface PerformanceReview {
+  id: string;
+  reviewerName: string;
+  rating: number;
+  review: string;
+  createdAt: string;
+}
+
+export interface PerformanceRecord {
+  userId: string;
+  displayName: string;
+  role: Role;
+  taskCount: number;
+  completedTasks: number;
+  delayedTasks: number;
+  averageRating: number | null;
+  reviews: PerformanceReview[];
+}
+
+export interface HiringCandidate {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  jobTitle: string;
+  experienceYears: number;
+  skills: string;
+  source: string;
+  status: 'NEW' | 'SCREENING' | 'INTERVIEW' | 'SELECTED' | 'REJECTED';
+  createdAt: string;
+}
+
+export interface HrFile {
+  id: string;
+  originalFilename: string;
+  contentType: string;
+  fileSize: number;
+  uploadedByName: string;
+  createdAt: string;
+}
+
+export interface OnboardingItem {
+  id: string;
+  title: string;
+  completed: boolean;
+  completedAt: string | null;
+}
+
+export interface OnboardingRecord {
+  id: string;
+  userId: string;
+  displayName: string;
+  startDate: string;
+  status: 'IN_PROGRESS' | 'COMPLETED';
+  items: OnboardingItem[];
+  files: HrFile[];
+}
+
 export interface DashboardData {
   greeting: string;
   attendance: AttendanceSummary;
