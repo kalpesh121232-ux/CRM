@@ -27,31 +27,42 @@ export function LeavePage() {
   const [busyRequestId, setBusyRequestId] = useState('');
   const [error, setError] = useState('');
   const applicationForm = useRef<HTMLFormElement>(null);
+  const loadSequence = useRef(0);
+  const hasLoaded = useRef(false);
   const isPeopleAdmin = user?.role === 'ADMIN' || user?.role === 'HR';
   const canEditPolicy = user?.role === 'ADMIN';
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     if (!token) return;
-    setLoading(true);
+    const sequence = ++loadSequence.current;
+    if (!hasLoaded.current) setLoading(true);
     setError('');
     try {
       const [balanceRows, requestRows, currentPolicy] = await Promise.all([
-        api.leaveBalances(token, year),
-        api.leaveRequests(token),
-        isPeopleAdmin ? api.leavePolicy(token) : Promise.resolve(null),
+        api.leaveBalances(token, year, undefined, signal),
+        api.leaveRequests(token, signal),
+        isPeopleAdmin ? api.leavePolicy(token, signal) : Promise.resolve(null),
       ]);
+      if (signal?.aborted || sequence !== loadSequence.current) return;
       setBalances(balanceRows);
       setRequests(requestRows);
       setPolicy(currentPolicy);
+      hasLoaded.current = true;
     } catch (cause) {
+      if (signal?.aborted || sequence !== loadSequence.current) return;
       setError(cause instanceof Error ? cause.message : 'Leave records could not be loaded');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted && sequence === loadSequence.current) setLoading(false);
     }
   }, [isPeopleAdmin, token, year]);
 
   useEffect(() => {
-    void load();
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => {
+      controller.abort();
+      loadSequence.current += 1;
+    };
   }, [load]);
 
   async function apply(event: FormEvent<HTMLFormElement>) {
@@ -60,13 +71,20 @@ export function LeavePage() {
     setSaving(true);
     setError('');
     try {
-      await api.applyForLeave(token, { leaveType, startDate, endDate, reason }, certificate);
+      const created = await api.applyForLeave(token, { leaveType, startDate, endDate, reason }, certificate);
+      setRequests((current) => [created, ...current.filter((item) => item.id !== created.id)]);
       setStartDate('');
       setEndDate('');
       setReason('');
       setCertificate(undefined);
       applicationForm.current?.reset();
-      await load();
+      try {
+        setBalances(await api.leaveBalances(token, year));
+      } catch (cause) {
+        setError(`Leave request was submitted, but balances could not be refreshed: ${
+          cause instanceof Error ? cause.message : 'Unknown error'
+        }`);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Leave request could not be submitted');
     } finally {
@@ -79,8 +97,15 @@ export function LeavePage() {
     setBusyRequestId(requestId);
     setError('');
     try {
-      await api.decideLeave(token, requestId, status, decisionNotes[requestId] ?? '');
-      await load();
+      const updated = await api.decideLeave(token, requestId, status, decisionNotes[requestId] ?? '');
+      setRequests((current) => current.map((item) => item.id === updated.id ? updated : item));
+      try {
+        setBalances(await api.leaveBalances(token, year));
+      } catch (cause) {
+        setError(`Decision was saved, but balances could not be refreshed: ${
+          cause instanceof Error ? cause.message : 'Unknown error'
+        }`);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Leave decision could not be saved');
     } finally {

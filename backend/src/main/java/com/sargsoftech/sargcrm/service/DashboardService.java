@@ -53,7 +53,7 @@ public class DashboardService {
                 || principal.role().equals(UserRole.HR.name());
         List<AttendanceTeamMemberResponse> team = canSeeTeam ? attendance.team(today) : List.of();
         long present = team.stream().filter(member -> member.status().equals("Present")).count();
-        long absent = team.size() - present;
+        long absent = team.stream().filter(member -> member.status().equals("Absent")).count();
         long pendingApprovals = canSeeTeam ? leaveService.pendingApprovalCount(principal) : 0;
         WorkforceSummaryResponse workforce = new WorkforceSummaryResponse(
                 team.size(), present, absent, 0, pendingApprovals);

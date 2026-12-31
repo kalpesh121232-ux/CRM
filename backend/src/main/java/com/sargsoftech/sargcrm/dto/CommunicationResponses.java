@@ -2,6 +2,7 @@ package com.sargsoftech.sargcrm.dto;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public final class CommunicationResponses {
     private CommunicationResponses() {
@@ -15,6 +16,10 @@ public final class CommunicationResponses {
                           String senderRole,
                           String body, Instant sentAt, Instant deliveredAt, Instant readAt,
                           String attachmentId, String attachmentName, String attachmentType) {
+    }
+
+    public record MessagePage(List<Message> messages, boolean hasMore,
+                              Instant nextBeforeSentAt, String nextBeforeId) {
     }
 
     public record Notification(String id, String type, String title, String body,

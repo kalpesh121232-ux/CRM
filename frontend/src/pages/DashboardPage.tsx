@@ -1,5 +1,5 @@
-import { CalendarDays, CheckCircle2, Clock, Users, UsersRound } from 'lucide-react';
-import { useCallback, useEffect, useState, type ComponentType } from 'react';
+import { Building2, CalendarDays, CheckCircle2, Clock, Home, Users, UsersRound } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
@@ -51,28 +51,35 @@ function PanelHeading({ title, subtitle }: { title: string; subtitle: string }) 
 export function DashboardPage() {
   const { token, user } = useAuth();
   const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [now, setNow] = useState(() => Date.now());
   const [actionPending, setActionPending] = useState(false);
   const [actionError, setActionError] = useState('');
   const [workMode, setWorkMode] = useState<AttendanceWorkMode>('WFO');
+  const [refreshing, setRefreshing] = useState(false);
+  const loadSequence = useRef(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     if (!token) return;
-    setLoading(true);
+    const sequence = ++loadSequence.current;
+    setRefreshing(true);
     setError('');
     try {
-      setData(await api.dashboard(token));
+      setData(await api.dashboard(token, signal));
     } catch (cause) {
+      if (signal?.aborted || sequence !== loadSequence.current) return;
       setError(cause instanceof Error ? cause.message : 'Cannot connect to server');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted && sequence === loadSequence.current) {
+        setRefreshing(false);
+      }
     }
   }, [token]);
 
   useEffect(() => {
-    void load();
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
   }, [load]);
 
   useEffect(() => {
@@ -80,9 +87,10 @@ export function DashboardPage() {
     return () => window.clearInterval(timer);
   }, []);
 
-  if (loading) return <StatusState loading />;
-  if (error || !data) {
-    return <StatusState message={error ? `${error}. Start the CRM server to load live records. No sample records are shown in this preview.` : undefined} onRetry={() => void load()} />;
+  if (!data) {
+    return error
+      ? <StatusState message={`${error}. Start the CRM server to load live records. No sample records are shown in this preview.`} onRetry={() => void load()} />
+      : <StatusState loading />;
   }
 
   const { attendance, workforce, feed } = data;
@@ -118,8 +126,15 @@ export function DashboardPage() {
           <h1>{data.greeting || `Welcome, ${user?.displayName ?? 'there'}.`}</h1>
           <p className="muted">All figures load from your CRM server — nothing on this page is sample data.</p>
         </div>
-        {canManageCalendar && <Link to="/calendar" className="button button-secondary"><CalendarDays size={15} /> Office calendar</Link>}
+        <div className="dashboard-actions">
+          <button type="button" className="button button-secondary" onClick={() => void load()}
+            disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh dashboard'}</button>
+          {canManageCalendar && <Link to="/calendar" className="button button-secondary"><CalendarDays size={15} /> Office calendar</Link>}
+        </div>
       </div>
+      {error && <p className="form-error" role="alert">{error}
+        <button type="button" className="text-button" onClick={() => void load()}>Retry</button>
+      </p>}
 
       <section className="attendance-hero">
         <div className="attendance-live">
@@ -128,12 +143,16 @@ export function DashboardPage() {
           <p>{attendance.checkedIn ? 'Open session' : 'No open session'} · {hours(attendance.regularSecondsThisWeek)} regular this week</p>
           {attendance.checkedIn
             ? <p>Work mode: {attendance.workMode ?? 'WFO'}</p>
-            : <label className="attendance-work-mode">Work mode
-              <select value={workMode} onChange={(event) => setWorkMode(event.target.value === 'WFH' ? 'WFH' : 'WFO')} disabled={actionPending}>
-                <option value="WFO">WFO · Office</option>
-                <option value="WFH">WFH · Home</option>
-              </select>
-            </label>}
+            : <div className="attendance-work-mode" role="group" aria-label="Choose work location">
+              <button type="button" className={`work-mode-card${workMode === 'WFO' ? ' work-mode-selected' : ''}`}
+                onClick={() => setWorkMode('WFO')} disabled={actionPending} aria-pressed={workMode === 'WFO'}>
+                <Building2 size={18} /><span>OFFICE</span>
+              </button>
+              <button type="button" className={`work-mode-card${workMode === 'WFH' ? ' work-mode-selected' : ''}`}
+                onClick={() => setWorkMode('WFH')} disabled={actionPending} aria-pressed={workMode === 'WFH'}>
+                <Home size={18} /><span>HOME</span>
+              </button>
+            </div>}
           <button type="button" className={`button ${attendance.checkedIn ? 'button-danger' : 'button-success'}`} onClick={() => void toggleAttendance()} disabled={actionPending}>
             {actionPending ? 'Saving…' : attendance.checkedIn ? 'Check out' : 'Check in'}
           </button>
@@ -158,14 +177,14 @@ export function DashboardPage() {
       </section>
 
       {canSeeTeam && <div className="stat-grid">
-        <StatCard label="Total workforce" value={workforce.total} caption="Active employees" icon={UsersRound} accent="blue" />
-        <StatCard label="Present today" value={workforce.present} caption="Checked in" icon={CheckCircle2} accent="green" />
-        <StatCard label="Absent today" value={workforce.absent} caption="Not checked in; leave is noted below" icon={Users} accent="orange" />
+        <StatCard label="Total workforce" value={workforce.total} caption="Active employees" icon={UsersRound} accent="blue" href="/users" />
+        <StatCard label="Present today" value={workforce.present} caption="Checked in" icon={CheckCircle2} accent="green" href="/attendance-overview?status=Present" />
+        <StatCard label="Absent today" value={workforce.absent} caption="After cutoff; excludes leave and holidays" icon={Users} accent="orange" href="/attendance-overview?status=Absent" />
         <StatCard label="Leave approvals" value={workforce.pendingApprovals} caption="Pending requests you can decide" icon={Clock} accent="pink" href="/leave?approvals=pending" />
       </div>}
 
-      <div className="dashboard-grid">
-        <section className="panel">
+      <div className={`dashboard-grid${canSeeTeam ? '' : ' dashboard-grid-single'}`}>
+        {canSeeTeam && <section className="panel">
           <PanelHeading title="Team status" subtitle="Live team records are served by your CRM backend." />
           {!canSeeTeam || data.team.length === 0 ? <p className="muted">No team attendance records are available for this date.</p> : (
             <div className="table-scroll"><table className="data-table">
@@ -179,11 +198,11 @@ export function DashboardPage() {
               </tr>)}</tbody>
             </table></div>
           )}
-        </section>
+        </section>}
         <section className="panel">
-          <PanelHeading title="Daily feed" subtitle="Updates, decisions and upcoming events." />
+          <PanelHeading title="Company feed" subtitle="Latest updates, decisions and upcoming events." />
           {feed.length === 0 ? (
-            <p className="muted">No feed updates for today.</p>
+            <p className="muted">No feed updates are available.</p>
           ) : (
             <ul className="feed-list">
               {feed.map((item) => (

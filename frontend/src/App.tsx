@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { DashboardPage } from './pages/DashboardPage';
@@ -23,14 +23,14 @@ const ALL_ROLES: Role[] = ['ADMIN', 'HR', 'PROJECT_MANAGER', 'TEAM_LEADER', 'EMP
 
 function ProtectedRoute({ children, roles }: { children: ReactNode; roles?: Role[] }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) {
-    return (
-      <div className="status-state" role="status">
-        <h2>Loading your workspace…</h2>
-      </div>
-    );
+    return <div className="app-loading" role="status"><span /><p>Loading your workspace…</p></div>;
   }
   if (!user) return <Navigate to="/login" replace />;
+  if (user.forcePasswordChange && location.pathname !== '/change-password') {
+    return <Navigate to="/change-password" replace />;
+  }
   if (roles && !roles.includes(user.role)) return <Navigate to="/" replace />;
   return <AppShell>{children}</AppShell>;
 }
@@ -38,13 +38,9 @@ function ProtectedRoute({ children, roles }: { children: ReactNode; roles?: Role
 function AuthRoute({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) {
-    return (
-      <div className="status-state" role="status">
-        <h2>Loading…</h2>
-      </div>
-    );
+    return <div className="app-loading" role="status"><span /><p>Loading…</p></div>;
   }
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to={user.forcePasswordChange ? '/change-password' : '/'} replace />;
   return <>{children}</>;
 }
 

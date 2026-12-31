@@ -1,20 +1,42 @@
 .attendance-work-mode {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: stretch;
+  gap: 10px;
   margin: 8px 0 14px;
-  color: rgba(255, 255, 255, .72);
-  font-size: 11px;
 }
 
-.attendance-work-mode select {
-  border: 1px solid rgba(255, 255, 255, .28);
-  border-radius: 8px;
-  padding: 7px 9px;
+.work-mode-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 116px;
+  min-height: 42px;
+  padding: 8px 12px;
+  color: rgba(255, 255, 255, .78);
+  border: 1px solid rgba(255, 255, 255, .26);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .08);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .7px;
+  transition: background .16s ease, border-color .16s ease, transform .16s ease;
+}
+
+.work-mode-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, .55);
+  background: rgba(255, 255, 255, .16);
+}
+
+.work-mode-card.work-mode-selected {
   color: #fff;
-  background: rgba(255, 255, 255, .12);
+  border-color: #b89a7e;
+  background: linear-gradient(120deg, #865b3c, #60412e);
+  box-shadow: 0 5px 14px rgba(25, 14, 8, .2);
 }
 
-.attendance-work-mode option {
-  color: #1b1738;
+.work-mode-card:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
 }

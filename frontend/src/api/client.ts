@@ -1,4 +1,4 @@
-import type { AttendanceHistory, AttendancePolicy, AttendanceReview, AttendanceSummary, AttendanceTeamMember, AttendanceWorkMode, AuthResponse, CalendarDay, ChatMessage, CollectionLink, CollectionSubmission, ComplaintRecord, ConversationSummary, CreatedCollectionLink, DailyReport, DashboardData, DirectoryUser, EmployeeProfile, EmployeeProfileContactPayload, EmployeeProfileUpdatePayload, FeedRecord, FinanceAccount, FinanceSummary, FinanceTransaction, HiringCandidate, HrFile, LeaveBalance, LeavePolicy, LeaveRequestRecord, LeaveStatus, LeaveType, NotificationItem, OnboardingRecord, PerformanceRecord, ProjectFile, ProjectRecord, PublicCollectionForm, SetupPayload, TaskComment, TaskRecord, UnreadCounts, UserCreatePayload, UserProfile, UserUpdatePayload } from '../types';
+import type { AttendanceHistory, AttendancePolicy, AttendanceReview, AttendanceSummary, AttendanceTeamMember, AttendanceWorkMode, AuthResponse, CalendarDay, ChatMessage, ChatMessagePage, CollectionLink, CollectionSubmission, ComplaintRecord, ConversationSummary, CreatedCollectionLink, DailyReport, DashboardData, DirectoryUser, EmployeeProfile, EmployeeProfileContactPayload, EmployeeProfileUpdatePayload, FeedRecord, FinanceAccount, FinanceSummary, FinanceTransaction, HiringCandidate, HrFile, LeaveBalance, LeavePolicy, LeaveRequestRecord, LeaveStatus, LeaveType, NotificationItem, OnboardingRecord, PerformanceRecord, ProjectFile, ProjectRecord, PublicCollectionForm, SetupPayload, TaskComment, TaskRecord, UnreadCounts, UserCreatePayload, UserProfile, UserUpdatePayload } from '../types';
 import { retryUnauthorized } from './retry';
 
 export type ApiError = Error & { status?: number };
@@ -30,8 +30,17 @@ async function send(path: string, token: string | undefined, init: RequestInit):
   }
 
   try {
-    return await fetch(`${apiBaseUrl}${path}`, { ...init, credentials: 'include', headers });
-  } catch {
+    const timeout = AbortSignal.timeout(30_000);
+    const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+    return await fetch(`${apiBaseUrl}${path}`, { ...init, credentials: 'include', headers, signal });
+  } catch (cause) {
+    if (cause instanceof DOMException && cause.name === 'AbortError') throw cause;
+    if (cause instanceof DOMException && cause.name === 'TimeoutError') {
+      const error = new Error('The request timed out. Please try again.') as ApiError;
+      error.status = 0;
+      throw error;
+    }
+    if (!(cause instanceof TypeError)) throw cause;
     const error = new Error('Cannot connect to server') as ApiError;
     error.status = 0;
     throw error;
@@ -80,7 +89,7 @@ export const api = {
     request<AuthResponse>('/setup', undefined, { method: 'POST', body: JSON.stringify(payload) }),
   me: (token: string) => request<{ user: UserProfile }>('/auth/me', token),
   refresh: () => request<AuthResponse>('/auth/refresh', undefined, { method: 'POST' }),
-  dashboard: (token: string) => request<DashboardData>('/dashboard', token),
+  dashboard: (token: string, signal?: AbortSignal) => request<DashboardData>('/dashboard', token, { signal }),
   logout: (token: string) => request<void>('/auth/logout', token, { method: 'POST' }),
   changePassword: (token: string, currentPassword: string, newPassword: string) =>
     request<void>('/auth/password', token, { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) }),
@@ -107,15 +116,16 @@ export const api = {
   checkIn: (token: string, workMode: AttendanceWorkMode = 'WFO') =>
     request<AttendanceSummary>('/attendance/check-in', token, { method: 'POST', body: JSON.stringify({ workMode }) }),
   checkOut: (token: string) => request<AttendanceSummary>('/attendance/check-out', token, { method: 'POST' }),
-  attendanceHistory: (token: string, from: string, to: string) =>
-    request<AttendanceHistory[]>(`/attendance/history?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, token),
-  attendanceTeam: (token: string, date: string) =>
-    request<AttendanceTeamMember[]>(`/attendance/team?date=${encodeURIComponent(date)}`, token),
+  attendanceHistory: (token: string, from: string, to: string, signal?: AbortSignal) =>
+    request<AttendanceHistory[]>(`/attendance/history?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, token, { signal }),
+  attendanceTeam: (token: string, date: string, signal?: AbortSignal) =>
+    request<AttendanceTeamMember[]>(`/attendance/team?date=${encodeURIComponent(date)}`, token, { signal }),
   attendanceTeamCsv: (token: string, date: string) =>
     download(`/attendance/team/export?date=${encodeURIComponent(date)}`, token, 'text/csv'),
-  attendanceSummary: (token: string, weekOf?: string) =>
-    request<AttendanceSummary>(`/attendance/summary${weekOf ? `?weekOf=${encodeURIComponent(weekOf)}` : ''}`, token),
-  attendanceReviews: (token: string) => request<AttendanceReview[]>('/attendance/reviews', token),
+  attendanceSummary: (token: string, weekOf?: string, signal?: AbortSignal) =>
+    request<AttendanceSummary>(`/attendance/summary${weekOf ? `?weekOf=${encodeURIComponent(weekOf)}` : ''}`, token, { signal }),
+  attendanceReviews: (token: string, signal?: AbortSignal) =>
+    request<AttendanceReview[]>('/attendance/reviews', token, { signal }),
   correctOvertime: (token: string, sessionId: string, correctedCheckOutAt: string, reason: string) =>
     request<AttendanceHistory>(`/attendance/${encodeURIComponent(sessionId)}/correction`, token, {
       method: 'PUT',
@@ -133,9 +143,10 @@ export const api = {
     }),
   removeCalendarDay: (token: string, date: string) =>
     request<void>(`/calendar/${encodeURIComponent(date)}`, token, { method: 'DELETE' }),
-  leaveBalances: (token: string, year: number, userId?: string) =>
-    request<LeaveBalance[]>(`/leave/balances?year=${year}${userId ? `&userId=${encodeURIComponent(userId)}` : ''}`, token),
-  leaveRequests: (token: string) => request<LeaveRequestRecord[]>('/leave/requests', token),
+  leaveBalances: (token: string, year: number, userId?: string, signal?: AbortSignal) =>
+    request<LeaveBalance[]>(`/leave/balances?year=${year}${userId ? `&userId=${encodeURIComponent(userId)}` : ''}`, token, { signal }),
+  leaveRequests: (token: string, signal?: AbortSignal) =>
+    request<LeaveRequestRecord[]>('/leave/requests', token, { signal }),
   applyForLeave: (
     token: string,
     payload: { leaveType: LeaveType; startDate: string; endDate: string; reason: string },
@@ -151,7 +162,7 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ status, note }),
     }),
-  leavePolicy: (token: string) => request<LeavePolicy>('/leave/policy', token),
+  leavePolicy: (token: string, signal?: AbortSignal) => request<LeavePolicy>('/leave/policy', token, { signal }),
   updateLeavePolicy: (token: string, policy: LeavePolicy) =>
     request<LeavePolicy>('/leave/policy', token, { method: 'PUT', body: JSON.stringify(policy) }),
   leaveAttachment: (token: string, attachmentId: string) =>
@@ -163,8 +174,21 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ recipientId }),
     }),
-  conversationMessages: (token: string, conversationId: string) =>
-    request<ChatMessage[]>(`/messages/conversations/${encodeURIComponent(conversationId)}`, token),
+  conversationMessages: (
+    token: string,
+    conversationId: string,
+    cursor?: { sentAt: string; id: string },
+  ) => {
+    const params = new URLSearchParams({ limit: '50' });
+    if (cursor) {
+      params.set('beforeSentAt', cursor.sentAt);
+      params.set('beforeId', cursor.id);
+    }
+    return request<ChatMessagePage>(
+      `/messages/conversations/${encodeURIComponent(conversationId)}/messages?${params}`,
+      token,
+    );
+  },
   sendMessage: (token: string, conversationId: string, body: string, attachment?: File) => {
     const form = new FormData();
     form.append('body', body);

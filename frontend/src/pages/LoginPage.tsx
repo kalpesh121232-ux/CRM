@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 
 export function LoginPage() {
-  const { signIn, loading, error, clearError } = useAuth();
+  const { signIn, signInPending, error, clearError } = useAuth();
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -62,8 +62,8 @@ export function LoginPage() {
               </span>
             </label>
             {error && <div className="form-error">{error}</div>}
-            <button type="submit" className="button button-primary" disabled={loading}>
-              {loading ? 'Signing in…' : <>Sign in <ArrowRight size={15} /></>}
+            <button type="submit" className="button button-primary" disabled={signInPending}>
+              {signInPending ? 'Signing in…' : <>Sign in <ArrowRight size={15} /></>}
             </button>
           </form>
           <p className="auth-help">First-time setup? <Link to="/setup">Create the first Admin</Link></p>

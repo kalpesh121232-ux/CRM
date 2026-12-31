@@ -1,6 +1,7 @@
 package com.sargsoftech.sargcrm;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sargsoftech.sargcrm.dto.CommunicationResponses;
 import com.sargsoftech.sargcrm.dto.FeedUpdateRequest;
 import com.sargsoftech.sargcrm.entity.UserAccount;
 import com.sargsoftech.sargcrm.entity.UserRole;
@@ -28,7 +29,10 @@ import org.springframework.web.socket.messaging.WebSocketStompClient;
 import org.springframework.web.socket.WebSocketHttpHeaders;
 
 import java.lang.reflect.Type;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.sql.Timestamp;
+import java.util.ArrayList;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -146,6 +150,46 @@ class CommunicationIntegrationTest {
 
         assertThat(communication.messages(conversation.id(), secondPrincipal).getFirst().readAt()).isNotNull();
         assertThat(communication.unreadCounts(secondPrincipal).messages()).isZero();
+    }
+
+    @Test
+    void messageHistoryUsesStableCursorPagesWithoutDuplicates() {
+        var conversation = communication.openPrivate(second.getId(), firstPrincipal);
+        Instant base = Instant.parse("2026-03-01T10:00:00Z");
+        for (int index = 0; index < 5; index++) {
+            var sent = communication.sendMessage(conversation.id(), "History " + index, null, firstPrincipal);
+            jdbc.update("UPDATE messages SET sent_at = ? WHERE id = ?", Timestamp.from(base), sent.id());
+        }
+
+        var newestPage = communication.messagePage(conversation.id(), null, null, 2, secondPrincipal);
+        assertThat(newestPage.hasMore()).isTrue();
+        assertThat(newestPage.nextBeforeSentAt()).isEqualTo(base);
+
+        var olderPage = communication.messagePage(
+                conversation.id(), newestPage.nextBeforeSentAt(), newestPage.nextBeforeId(), 2, secondPrincipal);
+        var oldestPage = communication.messagePage(
+                conversation.id(), olderPage.nextBeforeSentAt(), olderPage.nextBeforeId(), 2, secondPrincipal);
+
+        assertThat(olderPage.hasMore()).isTrue();
+        assertThat(oldestPage.hasMore()).isFalse();
+        var allBodies = new ArrayList<String>();
+        allBodies.addAll(newestPage.messages().stream().map(CommunicationResponses.Message::body).toList());
+        allBodies.addAll(olderPage.messages().stream().map(CommunicationResponses.Message::body).toList());
+        allBodies.addAll(oldestPage.messages().stream().map(CommunicationResponses.Message::body).toList());
+        assertThat(allBodies).containsExactlyInAnyOrder(
+                "History 0", "History 1", "History 2", "History 3", "History 4");
+        var allIds = new ArrayList<String>();
+        allIds.addAll(newestPage.messages().stream().map(CommunicationResponses.Message::id).toList());
+        allIds.addAll(olderPage.messages().stream().map(CommunicationResponses.Message::id).toList());
+        allIds.addAll(oldestPage.messages().stream().map(CommunicationResponses.Message::id).toList());
+        assertThat(allIds).doesNotHaveDuplicates();
+        assertThatThrownBy(() -> communication.messagePage(conversation.id(), null, null, 2, outsiderPrincipal))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("not a member");
+        assertThatThrownBy(() -> communication.messagePage(
+                conversation.id(), newestPage.nextBeforeSentAt(), null, 2, secondPrincipal))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("cursor fields");
     }
 
     @Test

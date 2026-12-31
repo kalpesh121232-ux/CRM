@@ -44,6 +44,7 @@ export function AccountPage({ mode }: { mode: 'profile' | 'password' }) {
     : (
     <div className="page-stack">
       <div><p className="eyebrow">Account security</p><h1>Change password</h1></div>
+      {user.forcePasswordChange && <p className="form-error">Your administrator issued a temporary password. Change it before continuing.</p>}
       <section className="panel account-panel">
         <form className="auth-form" onSubmit={(event) => void submit(event)}>
           <label>Current password<input type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required /></label>

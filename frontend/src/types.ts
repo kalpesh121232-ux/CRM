@@ -204,6 +204,13 @@ export interface ChatMessage {
   attachmentType: string | null;
 }
 
+export interface ChatMessagePage {
+  messages: ChatMessage[];
+  hasMore: boolean;
+  nextBeforeSentAt: string | null;
+  nextBeforeId: string | null;
+}
+
 export interface NotificationItem {
   id: string;
   type: string;

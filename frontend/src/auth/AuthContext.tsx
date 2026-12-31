@@ -6,6 +6,7 @@ interface AuthState {
   token: string | null;
   user: UserProfile | null;
   loading: boolean;
+  signInPending: boolean;
   error: string | null;
   signIn: (username: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -20,6 +21,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [signInPending, setSignInPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -55,7 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = useCallback(async (username: string, password: string) => {
-    setLoading(true);
+    setSignInPending(true);
     setError(null);
     try {
       const response = await api.login(username, password);
@@ -66,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setError(message);
       throw cause;
     } finally {
-      setLoading(false);
+      setSignInPending(false);
     }
   }, []);
 
@@ -108,8 +110,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const clearError = useCallback(() => setError(null), []);
 
   const value = useMemo(
-    () => ({ token, user, loading, error, signIn, signOut, clearError, setup, changePassword }),
-    [token, user, loading, error, signIn, signOut, clearError, setup, changePassword],
+    () => ({ token, user, loading, signInPending, error, signIn, signOut, clearError, setup, changePassword }),
+    [token, user, loading, signInPending, error, signIn, signOut, clearError, setup, changePassword],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

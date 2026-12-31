@@ -21,11 +21,13 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.Instant;
 import java.util.List;
 
 @RestController
@@ -63,6 +65,17 @@ public class CommunicationController {
             @AuthenticationPrincipal UserPrincipal actor
     ) {
         return communication.messages(conversationId, actor);
+    }
+
+    @GetMapping("/messages/conversations/{conversationId}/messages")
+    public CommunicationResponses.MessagePage messagePage(
+            @PathVariable String conversationId,
+            @RequestParam(required = false) Instant beforeSentAt,
+            @RequestParam(required = false) String beforeId,
+            @RequestParam(defaultValue = "50") int limit,
+            @AuthenticationPrincipal UserPrincipal actor
+    ) {
+        return communication.messagePage(conversationId, beforeSentAt, beforeId, limit, actor);
     }
 
     @PostMapping("/messages/conversations/{conversationId}")

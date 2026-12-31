@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { StatusState } from '../components/StatusState';
@@ -33,8 +34,19 @@ function formatIndiaDateTime(value: string): string {
   }).format(new Date(value));
 }
 
+function teamStatusFromQuery(value: string | null): string {
+  return ['Present', 'Absent', 'Late', 'On leave', 'Holiday'].includes(value ?? '') ? value! : 'ALL';
+}
+
+function validDateParam(value: string | null, fallback: string): string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return fallback;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value ? fallback : value;
+}
+
 export function AttendancePage({ teamMode = false }: { teamMode?: boolean }) {
   const { token, user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const today = localDateInKolkata(new Date());
   const monthStart = `${today.slice(0, 7)}-01`;
   const previousWeekDay = new Date(`${today}T12:00:00Z`);
@@ -43,32 +55,35 @@ export function AttendancePage({ teamMode = false }: { teamMode?: boolean }) {
   const [history, setHistory] = useState<AttendanceHistory[]>([]);
   const [summary, setSummary] = useState<AttendanceSummary | null>(null);
   const [previousWeekSummary, setPreviousWeekSummary] = useState<AttendanceSummary | null>(null);
-  const [rangeFrom, setRangeFrom] = useState(monthStart);
-  const [rangeTo, setRangeTo] = useState(today);
+  const [rangeFrom, setRangeFrom] = useState(() => validDateParam(searchParams.get('from'), monthStart));
+  const [rangeTo, setRangeTo] = useState(() => validDateParam(searchParams.get('to'), today));
   const [team, setTeam] = useState<AttendanceTeamMember[]>([]);
   const [reviews, setReviews] = useState<AttendanceReview[]>([]);
-  const [teamDate, setTeamDate] = useState(today);
+  const [teamDate, setTeamDate] = useState(() => validDateParam(searchParams.get('date'), today));
   const [typeFilter, setTypeFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState(() => teamStatusFromQuery(searchParams.get('status')));
   const [checkoutValues, setCheckoutValues] = useState<Record<string, string>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
+  const loadSequence = useRef(0);
   const isHrAdmin = user?.role === 'ADMIN' || user?.role === 'HR';
   const canSeeTeam = isHrAdmin;
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     if (!token) return;
-    setLoading(true);
+    const sequence = ++loadSequence.current;
     setError('');
     try {
       const [personalHistory, summaryData, previousSummary, teamRows, reviewRows] = await Promise.all([
-        api.attendanceHistory(token, rangeFrom, rangeTo),
-        api.attendanceSummary(token),
-        api.attendanceSummary(token, previousWeekDate),
-        teamMode && canSeeTeam ? api.attendanceTeam(token, teamDate) : Promise.resolve([]),
-        isHrAdmin ? api.attendanceReviews(token) : Promise.resolve([]),
+        api.attendanceHistory(token, rangeFrom, rangeTo, signal),
+        api.attendanceSummary(token, undefined, signal),
+        api.attendanceSummary(token, previousWeekDate, signal),
+        teamMode && canSeeTeam ? api.attendanceTeam(token, teamDate, signal) : Promise.resolve([]),
+        isHrAdmin ? api.attendanceReviews(token, signal) : Promise.resolve([]),
       ]);
+      if (sequence !== loadSequence.current) return;
       setHistory(personalHistory);
       setSummary(summaryData);
       setPreviousWeekSummary(previousSummary);
@@ -82,14 +97,17 @@ export function AttendancePage({ teamMode = false }: { teamMode?: boolean }) {
         return values;
       });
     } catch (cause) {
+      if (signal?.aborted || sequence !== loadSequence.current) return;
       setError(cause instanceof Error ? cause.message : 'Attendance records could not be loaded');
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current && !signal?.aborted) setLoading(false);
     }
   }, [canSeeTeam, isHrAdmin, previousWeekDate, rangeFrom, rangeTo, teamDate, teamMode, token]);
 
   useEffect(() => {
-    void load();
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
   }, [load]);
 
   async function correct(review: AttendanceReview) {
@@ -137,12 +155,13 @@ export function AttendancePage({ teamMode = false }: { teamMode?: boolean }) {
     return days;
   }, {});
   const visibleHistory = history.filter((item) => typeFilter === 'ALL' || item.type === typeFilter);
+  const visibleTeam = team.filter((member) => statusFilter === 'ALL' || member.status === statusFilter);
   const monthDays = Array.from({ length: Number(today.slice(8, 10)) }, (_, index) => {
     const date = `${today.slice(0, 8)}${String(index + 1).padStart(2, '0')}`;
     return { date, ...(historyByDate[date] ?? { regular: 0, overtime: 0 }) };
   });
 
-  if (loading) return <StatusState loading />;
+  if (loading && !summary) return <StatusState loading />;
   if (error && history.length === 0 && team.length === 0) {
     return <StatusState message={error} onRetry={() => void load()} />;
   }
@@ -159,7 +178,13 @@ export function AttendancePage({ teamMode = false }: { teamMode?: boolean }) {
       {teamMode && canSeeTeam && <section className="panel">
         <div className="panel-heading"><div><h2>Team status · {teamDate}</h2><p>Choose a day to inspect team attendance.</p></div>
           <div className="team-tools">
-            <label className="search-label">Date<input type="date" value={teamDate} onChange={(event) => setTeamDate(event.target.value)} /></label>
+            <label className="search-label">Date<input type="date" value={teamDate} onChange={(event) => {
+              const next = event.target.value;
+              setTeamDate(next);
+              const params = new URLSearchParams(searchParams);
+              params.set('date', next);
+              setSearchParams(params, { replace: true });
+            }} /></label>
             <button type="button" className="button button-secondary" onClick={() => setTeamDate(today)}>Today</button>
             <button type="button" className="button button-secondary" onClick={() => {
               const prior = new Date(`${today}T12:00:00Z`);
@@ -169,13 +194,27 @@ export function AttendancePage({ teamMode = false }: { teamMode?: boolean }) {
             <button type="button" className="button button-secondary" onClick={() => void exportTeam()}>Export CSV</button>
           </div>
         </div>
-        {team.length === 0 ? <p className="muted">No active employees were found.</p> : (
+        <label className="search-label">Status
+          <select value={statusFilter} onChange={(event) => {
+            const next = event.target.value;
+            setStatusFilter(next);
+            const params = new URLSearchParams(searchParams);
+            if (next === 'ALL') params.delete('status');
+            else params.set('status', next);
+            setSearchParams(params, { replace: true });
+          }}>
+            <option value="ALL">All statuses</option><option value="Present">Present</option>
+            <option value="Absent">Absent</option><option value="Late">Late</option>
+            <option value="On leave">On leave</option><option value="Holiday">Holiday</option>
+          </select>
+        </label>
+        {visibleTeam.length === 0 ? <p className="muted">No employees match this status.</p> : (
           <div className="table-scroll"><table className="data-table">
             <thead><tr><th>Employee</th><th>Role</th><th>Status</th><th>Work mode</th><th>Check-in</th></tr></thead>
-            <tbody>{team.map((member) => <tr key={member.userId}>
+            <tbody>{visibleTeam.map((member) => <tr key={member.userId}>
               <td><strong>{member.displayName}</strong><small>{member.employeeId}</small></td>
               <td>{member.role.replace('_', ' ')}</td>
-              <td><span className={`status-pill status-${member.status.toLowerCase()}`}>{member.status || '—'}</span></td>
+              <td><span className={`status-pill status-${member.status.toLowerCase().replace(/\s+/g, '-')}`}>{member.status || 'Not started'}</span></td>
               <td>{member.workMode ?? '—'}</td>
               <td>{member.startedAt ? new Intl.DateTimeFormat([], { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }).format(new Date(member.startedAt)) : '—'}</td>
             </tr>)}</tbody>
@@ -186,8 +225,20 @@ export function AttendancePage({ teamMode = false }: { teamMode?: boolean }) {
       <section className="panel">
         <div className="panel-heading"><div><h2>My sessions · {rangeFrom} to {rangeTo}</h2><p>Regular and overtime are tracked separately.</p></div>
           <div className="team-tools">
-            <label className="search-label">From<input type="date" value={rangeFrom} onChange={(event) => setRangeFrom(event.target.value)} /></label>
-            <label className="search-label">To<input type="date" value={rangeTo} onChange={(event) => setRangeTo(event.target.value)} /></label>
+            <label className="search-label">From<input type="date" value={rangeFrom} onChange={(event) => {
+              const next = event.target.value;
+              setRangeFrom(next);
+              const params = new URLSearchParams(searchParams);
+              params.set('from', next);
+              setSearchParams(params, { replace: true });
+            }} /></label>
+            <label className="search-label">To<input type="date" value={rangeTo} onChange={(event) => {
+              const next = event.target.value;
+              setRangeTo(next);
+              const params = new URLSearchParams(searchParams);
+              params.set('to', next);
+              setSearchParams(params, { replace: true });
+            }} /></label>
             <label className="search-label">Segment<select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
               <option value="ALL">All segments</option><option value="REGULAR">Regular</option><option value="OVERTIME">Overtime</option>
             </select></label>

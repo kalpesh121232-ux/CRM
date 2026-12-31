@@ -19,6 +19,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -138,6 +139,72 @@ public class CommunicationService {
                 instant(rs.getTimestamp("delivered_at")), instant(rs.getTimestamp("read_at")),
                 rs.getString("attachment_id"), rs.getString("original_filename"), rs.getString("attachment_type")
         ), actor.id(), conversationId);
+    }
+
+    @Transactional
+    public CommunicationResponses.MessagePage messagePage(
+            String conversationId,
+            Instant beforeSentAt,
+            String beforeId,
+            int limit,
+            UserPrincipal actor
+    ) {
+        if (limit < 1 || limit > 100) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Message page size must be between 1 and 100");
+        }
+        if ((beforeSentAt == null) != (beforeId == null)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Both message cursor fields must be provided together");
+        }
+        requireMember(conversationId, actor.id());
+        jdbc.update("""
+                UPDATE message_receipts r JOIN messages m ON m.id = r.message_id
+                SET r.delivered_at = COALESCE(r.delivered_at, CURRENT_TIMESTAMP(6))
+                WHERE r.user_id = ? AND m.conversation_id = ?
+                """, actor.id(), conversationId);
+
+        String cursorClause = beforeSentAt == null
+                ? ""
+                : " AND (m.sent_at < ? OR (m.sent_at = ? AND m.id < ?))";
+        String sql = """
+                SELECT m.id, m.conversation_id, m.sender_id, u.display_name, u.role AS sender_role,
+                       m.body, m.sent_at, r.delivered_at, r.read_at, a.id AS attachment_id,
+                       a.original_filename, a.content_type AS attachment_type
+                FROM messages m
+                JOIN users u ON u.id = m.sender_id
+                LEFT JOIN message_receipts r ON r.message_id = m.id AND r.user_id = ?
+                LEFT JOIN message_attachments a ON a.message_id = m.id
+                WHERE m.conversation_id = ?
+                """ + cursorClause + """
+                ORDER BY m.sent_at DESC, m.id DESC
+                LIMIT ?
+                """;
+        List<Object> parameters = new ArrayList<>(List.of(actor.id(), conversationId));
+        if (beforeSentAt != null) {
+            parameters.add(Timestamp.from(beforeSentAt));
+            parameters.add(Timestamp.from(beforeSentAt));
+            parameters.add(beforeId);
+        }
+        parameters.add(limit + 1);
+        List<CommunicationResponses.Message> newestFirst = jdbc.query(sql, (rs, row) ->
+                new CommunicationResponses.Message(
+                        rs.getString("id"), rs.getString("conversation_id"), rs.getString("sender_id"),
+                        rs.getString("display_name"), rs.getString("sender_role"), rs.getString("body"),
+                        instant(rs.getTimestamp("sent_at")), instant(rs.getTimestamp("delivered_at")),
+                        instant(rs.getTimestamp("read_at")), rs.getString("attachment_id"),
+                        rs.getString("original_filename"), rs.getString("attachment_type")
+                ), parameters.toArray());
+
+        boolean hasMore = newestFirst.size() > limit;
+        if (hasMore) {
+            newestFirst.remove(newestFirst.size() - 1);
+        }
+        java.util.Collections.reverse(newestFirst);
+        CommunicationResponses.Message oldest = newestFirst.isEmpty() ? null : newestFirst.getFirst();
+        return new CommunicationResponses.MessagePage(
+                newestFirst, hasMore,
+                hasMore && oldest != null ? oldest.sentAt() : null,
+                hasMore && oldest != null ? oldest.id() : null
+        );
     }
 
     @Transactional
