@@ -191,6 +191,29 @@ class ProjectIntegrationTest {
         ), employeePrincipal)).isInstanceOf(ApiException.class);
     }
 
+    @Test
+    void projectManagerCanAssignDirectlyToEmployeesWhenNoLeaderAndCannotCrossProjectScope() {
+        var directProject = projects.createProject(new ProjectRequest(
+                "Direct assignment", "Example client", manager.getId(), null,
+                LocalDate.parse("2026-01-01"), null, "Description", "Requirements",
+                List.of(employee.getId()), List.of()
+        ), managerPrincipal);
+        assertThat(directProject.teamLeaderId()).isNull();
+        var task = projects.createTask(new TaskCreateRequest(
+                directProject.id(), employee.getId(), "Employee task", "MEDIUM", null, ""
+        ), managerPrincipal);
+        assertThat(task.assigneeId()).isEqualTo(employee.getId());
+
+        var adminProject = projects.createProject(new ProjectRequest(
+                "Admin project", "Example client", null, null,
+                LocalDate.parse("2026-01-01"), null, "Description", "Requirements",
+                List.of(employee.getId()), List.of()
+        ), adminPrincipal);
+        assertThatThrownBy(() -> projects.createTask(new TaskCreateRequest(
+                adminProject.id(), employee.getId(), "Out of scope", "MEDIUM", null, ""
+        ), managerPrincipal)).isInstanceOf(ApiException.class);
+    }
+
     private UserAccount createUser(UserRole role) {
         String unique = UUID.randomUUID().toString();
         return users.saveAndFlush(UserAccount.create("PRJ-" + unique.substring(0, 8),

@@ -23,6 +23,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const onRefresh = (event: Event) => {
+      const response = (event as CustomEvent<{ accessToken: string; user: UserProfile }>).detail;
+      setToken(response.accessToken);
+      setUser(response.user);
+      setError(null);
+    };
+    const onExpired = () => {
+      setToken(null);
+      setUser(null);
+    };
+    window.addEventListener('sargcrm:session-refreshed', onRefresh);
+    window.addEventListener('sargcrm:session-expired', onExpired);
+    return () => {
+      window.removeEventListener('sargcrm:session-refreshed', onRefresh);
+      window.removeEventListener('sargcrm:session-expired', onExpired);
+    };
+  }, []);
+
+  useEffect(() => {
     api.refresh()
       .then((response) => {
         setToken(response.accessToken);

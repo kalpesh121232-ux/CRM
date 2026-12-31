@@ -62,7 +62,7 @@ public class ProjectService {
                        SUM(CASE WHEN t.status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed_tasks
                 FROM projects p
                 LEFT JOIN users manager ON manager.id = p.project_manager_id
-                JOIN users leader ON leader.id = p.team_leader_id
+                LEFT JOIN users leader ON leader.id = p.team_leader_id
                 LEFT JOIN tasks t ON t.project_id = p.id
                 """ + scope + """
                 GROUP BY p.id, manager.display_name, leader.display_name
@@ -88,7 +88,11 @@ public class ProjectService {
         String managerId = request.projectManagerId();
         if (role(actor) == UserRole.PROJECT_MANAGER) managerId = actor.id();
         if (managerId != null) requireActiveRole(managerId, UserRole.PROJECT_MANAGER);
-        requireActiveRole(request.teamLeaderId(), UserRole.TEAM_LEADER);
+        if (request.teamLeaderId() != null && !request.teamLeaderId().isBlank()) {
+            requireActiveRole(request.teamLeaderId(), UserRole.TEAM_LEADER);
+        } else if (role(actor) == UserRole.PROJECT_MANAGER && request.memberIds().isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "A project without a team leader needs at least one employee member");
+        }
         List<String> members = request.memberIds().stream().distinct().toList();
         for (String member : members) requireActiveUser(member);
 
@@ -99,9 +103,11 @@ public class ProjectService {
                      description, requirements, status, created_by)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'ONGOING', ?)
                 """, projectId, request.name().trim(), request.client().trim(), managerId,
-                request.teamLeaderId(), request.startDate(), request.endDate(), request.description().trim(),
+                blankToNull(request.teamLeaderId()), request.startDate(), request.endDate(), request.description().trim(),
                 request.requirements().trim(), actor.id());
-        addMember(projectId, request.teamLeaderId(), "TEAM_LEADER");
+        if (request.teamLeaderId() != null && !request.teamLeaderId().isBlank()) {
+            addMember(projectId, request.teamLeaderId(), "TEAM_LEADER");
+        }
         if (managerId != null) addMember(projectId, managerId, "PROJECT_MANAGER");
         for (String member : members) addMember(projectId, member, "MEMBER");
         if (request.modules() != null) {
@@ -551,6 +557,10 @@ public class ProjectService {
 
     private String clean(String value) {
         return value == null ? "" : value.trim();
+    }
+
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     private Instant instant(Timestamp value) {

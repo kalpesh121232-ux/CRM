@@ -198,8 +198,8 @@ export interface ProjectRecord {
   client: string;
   projectManagerId: string | null;
   projectManagerName: string | null;
-  teamLeaderId: string;
-  teamLeaderName: string;
+  teamLeaderId: string | null;
+  teamLeaderName: string | null;
   startDate: string;
   endDate: string | null;
   description: string;

@@ -195,6 +195,16 @@ public class LeaveService {
         return result.stream().map(this::toResponse).toList();
     }
 
+    @Transactional(readOnly = true)
+    public long pendingApprovalCount(UserPrincipal actor) {
+        if (!actor.role().equals(UserRole.ADMIN.name()) && !actor.role().equals(UserRole.HR.name())) return 0;
+        return requests.findAllByOrderByCreatedAtDesc().stream()
+                .filter(request -> request.getStatus() == LeaveStatus.PENDING)
+                .filter(request -> !request.getApplicant().getId().equals(actor.id()))
+                .filter(request -> canApprove(actor, request.getApplicant().getRole()))
+                .count();
+    }
+
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public LeaveRequestResponse decide(String requestId, LeaveDecisionRequest decision, UserPrincipal actor) {
         if (decision.status() == LeaveStatus.PENDING) {

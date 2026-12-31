@@ -13,6 +13,8 @@ import com.sargsoftech.sargcrm.repository.LeaveRequestRepository;
 import com.sargsoftech.sargcrm.repository.UserAccountRepository;
 import com.sargsoftech.sargcrm.security.UserPrincipal;
 import com.sargsoftech.sargcrm.service.LeaveService;
+import com.sargsoftech.sargcrm.service.AttendanceService;
+import com.sargsoftech.sargcrm.service.DashboardService;
 import com.sargsoftech.sargcrm.service.CommunicationService;
 import com.sargsoftech.sargcrm.service.OfficeCalendarService;
 import com.sargsoftech.sargcrm.service.PrivateFileStorageService;
@@ -45,6 +47,12 @@ class LeaveIntegrationTest {
 
     @Autowired
     private LeaveService leave;
+
+    @Autowired
+    private AttendanceService attendance;
+
+    @Autowired
+    private DashboardService dashboard;
 
     @Autowired
     private CommunicationService communication;
@@ -316,6 +324,42 @@ class LeaveIntegrationTest {
                 new LeaveDecisionRequest(LeaveStatus.APPROVED, null),
                 adminPrincipal
         ).status()).isEqualTo(LeaveStatus.APPROVED);
+    }
+
+    @Test
+    void dashboardCountsEveryPendingApprovalAcrossYearsForTheRightApprover() {
+        leave.apply(new LeaveApplicationRequest(LeaveType.PAID,
+                java.time.LocalDate.parse("2025-01-07"), java.time.LocalDate.parse("2025-01-07"),
+                "Current year"), null, employeePrincipal);
+        leave.apply(new LeaveApplicationRequest(LeaveType.PAID,
+                java.time.LocalDate.parse("2026-01-07"), java.time.LocalDate.parse("2026-01-07"),
+                "Next year"), null, otherEmployeePrincipal);
+        leave.apply(new LeaveApplicationRequest(LeaveType.PAID,
+                java.time.LocalDate.parse("2025-01-08"), java.time.LocalDate.parse("2025-01-08"),
+                "HR request"), null, UserPrincipal.from(hr));
+
+        assertThat(leave.pendingApprovalCount(hrPrincipal)).isEqualTo(2);
+        assertThat(leave.pendingApprovalCount(adminPrincipal)).isEqualTo(1);
+        assertThat(leave.pendingApprovalCount(employeePrincipal)).isZero();
+    }
+
+    @Test
+    void approvedLeaveIsShownInTeamStatusAndCountedAsNotPresent() {
+        var application = leave.apply(new LeaveApplicationRequest(LeaveType.SICK,
+                java.time.LocalDate.parse("2025-01-06"), java.time.LocalDate.parse("2025-01-06"),
+                "Unwell"), null, employeePrincipal);
+        leave.decide(application.id(),
+                new LeaveDecisionRequest(LeaveStatus.APPROVED, "Approved sick leave"), hrPrincipal);
+
+        assertThat(attendance.team(java.time.LocalDate.parse("2025-01-06")))
+                .filteredOn(member -> member.userId().equals(employee.getId()))
+                .singleElement()
+                .satisfies(member -> {
+                    assertThat(member.status()).isEqualTo("On leave");
+                    assertThat(member.startedAt()).isNull();
+                });
+        var workforce = dashboard.view(hrPrincipal).workforce();
+        assertThat(workforce.absent()).isEqualTo(workforce.total() - workforce.present());
     }
 
     private UserAccount createUser(UserRole role) {

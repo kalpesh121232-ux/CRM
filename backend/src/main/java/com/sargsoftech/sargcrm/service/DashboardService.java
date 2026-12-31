@@ -22,17 +22,20 @@ public class DashboardService {
     private final AttendanceService attendance;
     private final AttendancePolicyService policies;
     private final CommunicationService communication;
+    private final LeaveService leaveService;
     private final Clock clock;
 
     public DashboardService(
             AttendanceService attendance,
             AttendancePolicyService policies,
             CommunicationService communication,
+            LeaveService leaveService,
             Clock clock
     ) {
         this.attendance = attendance;
         this.policies = policies;
         this.communication = communication;
+        this.leaveService = leaveService;
         this.clock = clock;
     }
 
@@ -50,8 +53,10 @@ public class DashboardService {
                 || principal.role().equals(UserRole.HR.name());
         List<AttendanceTeamMemberResponse> team = canSeeTeam ? attendance.team(today) : List.of();
         long present = team.stream().filter(member -> member.status().equals("Present")).count();
-        long absent = team.stream().filter(member -> member.status().equals("Absent")).count();
-        WorkforceSummaryResponse workforce = new WorkforceSummaryResponse(team.size(), present, absent, 0, 0);
+        long absent = team.size() - present;
+        long pendingApprovals = canSeeTeam ? leaveService.pendingApprovalCount(principal) : 0;
+        WorkforceSummaryResponse workforce = new WorkforceSummaryResponse(
+                team.size(), present, absent, 0, pendingApprovals);
         List<FeedItemResponse> feed = communication.feed().stream()
                 .map(item -> new FeedItemResponse(
                         item.id(),

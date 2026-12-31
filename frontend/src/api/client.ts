@@ -2,10 +2,30 @@ import type { AttendanceHistory, AttendancePolicy, AttendanceReview, AttendanceS
 
 export type ApiError = Error & { status?: number };
 
-const apiBaseUrl = ((import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8080/api').replace(/\/$/, '');
-export const webSocketUrl = `${apiBaseUrl.replace(/\/api$/, '').replace(/^http/, 'ws')}/ws`;
+const apiBaseUrl = ((import.meta.env.VITE_API_URL as string | undefined) ?? '/api').replace(/\/$/, '');
+const webSocketEndpoint = new URL(apiBaseUrl, window.location.origin);
+export const webSocketUrl = `${webSocketEndpoint.protocol === 'https:' ? 'wss:' : 'ws:'}//${webSocketEndpoint.host}/ws`;
+let refreshInFlight: Promise<AuthResponse> | null = null;
 
 async function request<T>(path: string, token?: string, init: RequestInit = {}): Promise<T> {
+  const response = await send(path, token, init);
+  if (response.status === 401 && token) {
+    try {
+      const refreshed = await refreshSession();
+      const retry = await send(path, refreshed.accessToken, init);
+      if (retry.status === 401) window.dispatchEvent(new Event('sargcrm:session-expired'));
+      return parseResponse<T>(retry);
+    } catch (cause) {
+      if (cause instanceof Error && (cause as ApiError).status === 401) {
+        window.dispatchEvent(new Event('sargcrm:session-expired'));
+      }
+      throw cause;
+    }
+  }
+  return parseResponse<T>(response);
+}
+
+async function send(path: string, token: string | undefined, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
@@ -14,30 +34,48 @@ async function request<T>(path: string, token?: string, init: RequestInit = {}):
     headers.set('Content-Type', 'application/json');
   }
 
-  let response: Response;
   try {
-    response = await fetch(`${apiBaseUrl}${path}`, { ...init, credentials: 'include', headers });
+    return await fetch(`${apiBaseUrl}${path}`, { ...init, credentials: 'include', headers });
   } catch {
     const error = new Error('Cannot connect to server') as ApiError;
     error.status = 0;
     throw error;
   }
+}
 
+async function parseResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
-    let message = `Request failed with status ${response.status}`;
-    try {
-      const payload = (await response.json()) as { message?: string; error?: string };
-      message = payload.message ?? payload.error ?? message;
-    } catch {
-      // keep default message
-    }
-    const error = new Error(message) as ApiError;
-    error.status = response.status;
-    throw error;
+    throw await responseError(response);
   }
 
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+async function responseError(response: Response): Promise<ApiError> {
+  let message = `Request failed with status ${response.status}`;
+  try {
+    const payload = (await response.json()) as { message?: string; error?: string };
+    message = payload.message ?? payload.error ?? message;
+  } catch {
+    // Keep the HTTP status message for non-JSON responses.
+  }
+  const error = new Error(message) as ApiError;
+  error.status = response.status;
+  return error;
+}
+
+function refreshSession(): Promise<AuthResponse> {
+  if (!refreshInFlight) {
+    refreshInFlight = send('/auth/refresh', undefined, { method: 'POST' })
+      .then(parseResponse<AuthResponse>)
+      .then((result) => {
+        window.dispatchEvent(new CustomEvent<AuthResponse>('sargcrm:session-refreshed', { detail: result }));
+        return result;
+      })
+      .finally(() => { refreshInFlight = null; });
+  }
+  return refreshInFlight;
 }
 
 export const api = {
@@ -147,7 +185,7 @@ export const api = {
     request<void>(`/feed/${encodeURIComponent(id)}`, token, { method: 'DELETE' }),
   projects: (token: string) => request<ProjectRecord[]>('/projects', token),
   createProject: (token: string, payload: {
-    name: string; client: string; projectManagerId?: string; teamLeaderId: string;
+    name: string; client: string; projectManagerId?: string; teamLeaderId?: string;
     startDate: string; endDate?: string; description: string; requirements: string;
     memberIds: string[]; modules: string[];
   }) => request<ProjectRecord>('/projects', token, { method: 'POST', body: JSON.stringify(payload) }),
@@ -291,21 +329,20 @@ function uploadHrFile(path: string, token: string, file: File): Promise<HrFile> 
 }
 
 async function download(path: string, token: string, accept = 'application/octet-stream'): Promise<Blob> {
-  const response = await fetch(`${apiBaseUrl}${path}`, {
-    credentials: 'include',
-    headers: { Accept: accept, Authorization: `Bearer ${token}` },
-  });
-  if (!response.ok) {
-    let message = `Request failed with status ${response.status}`;
+  const init: RequestInit = { headers: { Accept: accept } };
+  let response = await send(path, token, init);
+  if (response.status === 401) {
     try {
-      const payload = (await response.json()) as { message?: string; error?: string };
-      message = payload.message ?? payload.error ?? message;
-    } catch {
-      // Keep the HTTP status message for non-JSON responses.
+      const refreshed = await refreshSession();
+      response = await send(path, refreshed.accessToken, init);
+      if (response.status === 401) window.dispatchEvent(new Event('sargcrm:session-expired'));
+    } catch (cause) {
+      if (cause instanceof Error && (cause as ApiError).status === 401) {
+        window.dispatchEvent(new Event('sargcrm:session-expired'));
+      }
+      throw cause;
     }
-    const error = new Error(message) as ApiError;
-    error.status = response.status;
-    throw error;
   }
+  if (!response.ok) throw await responseError(response);
   return response.blob();
 }

@@ -19,17 +19,21 @@ function hours(seconds: number): string {
   return `${Math.floor(safe / 3600)}h ${Math.floor((safe % 3600) / 60)}m`;
 }
 
-function StatCard({ label, value, caption, icon: Icon, accent }: { label: string; value: string | number; caption: string; icon: ComponentType<{ size?: number | string }>; accent: string }) {
-  return (
-    <div className={`stat-card stat-${accent}`}>
+function StatCard({ label, value, caption, icon: Icon, accent, href }: {
+  label: string; value: string | number; caption: string;
+  icon: ComponentType<{ size?: number | string }>; accent: string; href?: string;
+}) {
+  const content = <>
       <div className="stat-icon"><Icon size={18} /></div>
-      <div>
+      <div className="stat-details">
         <span className="stat-label">{label}</span>
         <strong className="stat-value">{value}</strong>
         <span className="stat-caption">{caption}</span>
       </div>
-    </div>
-  );
+    </>;
+  return href
+    ? <Link to={href} className={`stat-card stat-${accent}`}>{content}</Link>
+    : <div className={`stat-card stat-${accent}`}>{content}</div>;
 }
 
 function PanelHeading({ title, subtitle }: { title: string; subtitle: string }) {
@@ -92,8 +96,10 @@ export function DashboardPage() {
     setActionPending(true);
     setActionError('');
     try {
-      await (attendance.checkedIn ? api.checkOut(token) : api.checkIn(token));
-      await load();
+      const updatedAttendance = attendance.checkedIn
+        ? await api.checkOut(token)
+        : await api.checkIn(token);
+      setData((current) => current ? { ...current, attendance: updatedAttendance } : current);
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : 'Attendance could not be updated');
     } finally {
@@ -143,8 +149,8 @@ export function DashboardPage() {
       {canSeeTeam && <div className="stat-grid">
         <StatCard label="Total workforce" value={workforce.total} caption="Active employees" icon={UsersRound} accent="blue" />
         <StatCard label="Present today" value={workforce.present} caption="Checked in" icon={CheckCircle2} accent="green" />
-        <StatCard label="Absent today" value={workforce.absent} caption="Not checked in" icon={Users} accent="orange" />
-        <StatCard label="Pending approvals" value={workforce.pendingApprovals} caption="Awaiting action" icon={Clock} accent="pink" />
+        <StatCard label="Absent today" value={workforce.absent} caption="Not checked in; leave is noted below" icon={Users} accent="orange" />
+        <StatCard label="Leave approvals" value={workforce.pendingApprovals} caption="Pending requests you can decide" icon={Clock} accent="pink" href="/leave?approvals=pending" />
       </div>}
 
       <div className="dashboard-grid">

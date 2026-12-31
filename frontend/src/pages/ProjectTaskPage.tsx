@@ -111,7 +111,7 @@ export function ProjectTaskPage() {
         name: String(form.get('name')),
         client: String(form.get('client')),
         projectManagerId: String(form.get('projectManagerId') ?? '') || undefined,
-        teamLeaderId: String(form.get('teamLeaderId')),
+        teamLeaderId: String(form.get('teamLeaderId') ?? '') || undefined,
         startDate: String(form.get('startDate')),
         endDate: String(form.get('endDate') ?? '') || undefined,
         description: String(form.get('description')),
@@ -268,8 +268,8 @@ export function ProjectTaskPage() {
           {user?.role === 'ADMIN' && <label>Project manager
             <select name="projectManagerId"><option value="">Not assigned</option>{directory.filter((person) => person.role === 'PROJECT_MANAGER').map((person) => <option key={person.id} value={person.id}>{person.displayName}</option>)}</select>
           </label>}
-          <label>Team leader<select name="teamLeaderId" required defaultValue="">
-            <option value="" disabled>Select a team leader</option>
+          <label>Team leader<select name="teamLeaderId" defaultValue="">
+            <option value="">No team leader</option>
             {directory.filter((person) => person.role === 'TEAM_LEADER').map((person) => <option key={person.id} value={person.id}>{person.displayName}</option>)}
           </select></label>
           <label>Start date<input name="startDate" type="date" required /></label>

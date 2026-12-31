@@ -65,3 +65,13 @@
 | 7 | Complaints, performance, hiring, onboarding, and uploads | Done; tested locally |
 | 8 | Accounts and Executive Collection | Done; tested locally |
 | 9 | Security review, full testing, operations/deployment docs | Done; hosted CI passed; AWS deployment excluded |
+
+## Role-testing Fix Plan — requested batches
+
+### Batch 1 — C1–C6, R1–R6: Partial
+
+- **Implemented:** C1–C6 changes cover authenticated-request refresh/retry (including downloads), General Chat deduplication and uniqueness, message read-receipt membership checks, server-backed attendance actions, leave-aware attendance summaries, and year-independent pending approval counts. R3 feed management is limited to Admin/HR; R4 permits project managers to create projects without a team leader while retaining project/member task scope.
+- **Tested:** `mvn -f backend/pom.xml -Dtest=RoleRulesIntegrationTest,CommunicationIntegrationTest,ProjectIntegrationTest,LeaveIntegrationTest test` passed (19 tests). `npm run typecheck`, `npm run lint`, and `npm run build` passed; lint reports the existing AuthContext Fast Refresh warning.
+- **Not complete/verified:** R2's Admin-account edit denial is covered by `RoleRulesIntegrationTest`, but the associated HR profile-detail editing is deferred to Batch 4/P1. The exact R5/R6 acceptance criteria need confirmation against the Fix Plan PDF before they can be marked done. No interactive browser test of token refresh has been performed.
+- **Database safety:** An earlier attempt to run `AuthenticationIntegrationTest` against the configured application database failed because its setup deletes identity/audit data and then hit an existing leave-balance foreign-key constraint. It removed conversation memberships before failing; those memberships were reconstructed from active users and private-conversation keys. The test also issues broad deletes against audit, login, refresh-token, password-reset, and employee-profile tables, so do not rerun it against the application database. The state of rows removed from those tables cannot be confirmed without a backup. Future integration runs must use an isolated test database.
+- **Blocked:** The workspace contains `docs/SargCRM_Bolt_Prompt_v3.pdf`, but not `docs/SargCRM_Fix_Plan.pdf`; the remaining issue descriptions cannot be safely inferred. Batch 1 and later batches remain pending exact-plan confirmation.

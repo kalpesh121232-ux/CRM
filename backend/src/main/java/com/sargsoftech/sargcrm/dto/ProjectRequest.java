@@ -12,7 +12,7 @@ public record ProjectRequest(
         @NotBlank @Size(max = 180) String name,
         @NotBlank @Size(max = 180) String client,
         String projectManagerId,
-        @NotBlank String teamLeaderId,
+        String teamLeaderId,
         @NotNull LocalDate startDate,
         LocalDate endDate,
         @NotBlank @Size(max = 2000) String description,

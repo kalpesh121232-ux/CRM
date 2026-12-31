@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { StatusState } from '../components/StatusState';
@@ -10,6 +11,7 @@ function currentLeaveYear(): number {
 
 export function LeavePage() {
   const { token, user } = useAuth();
+  const [searchParams] = useSearchParams();
   const [year, setYear] = useState(currentLeaveYear);
   const [balances, setBalances] = useState<LeaveBalance[]>([]);
   const [requests, setRequests] = useState<LeaveRequestRecord[]>([]);
@@ -122,6 +124,12 @@ export function LeavePage() {
     return user.role === 'HR'
       && ['EMPLOYEE', 'TEAM_LEADER', 'PROJECT_MANAGER'].includes(item.applicantRole);
   };
+  const approvalView = searchParams.get('approvals') === 'pending';
+  const visibleRequests = approvalView ? requests.filter(canDecide) : requests;
+  useEffect(() => {
+    if (!approvalView || loading) return;
+    document.getElementById('leave-requests')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [approvalView, loading]);
   const approvedByMonth = requests.filter((item) => item.status === 'APPROVED').reduce<Record<string, number>>((months, item) => {
     const month = item.startDate.slice(0, 7);
     months[month] = (months[month] ?? 0) + item.requestedDays;
@@ -184,11 +192,11 @@ export function LeavePage() {
       </section>}
 
       <section className="panel">
-        <h2>Leave history and approvals</h2>
-        {requests.length === 0 ? <p className="muted">No leave requests have been submitted.</p> : (
+        <h2 id="leave-requests">{approvalView ? 'Leave approvals' : 'Leave history and approvals'}</h2>
+        {visibleRequests.length === 0 ? <p className="muted">{approvalView ? 'No pending leave requests need your decision.' : 'No leave requests have been submitted.'}</p> : (
           <div className="table-scroll"><table className="data-table leave-table">
             <thead><tr><th>Employee</th><th>Type</th><th>Dates</th><th>Days</th><th>Reason</th><th>Status</th><th>Decision</th></tr></thead>
-            <tbody>{requests.map((item) => (
+            <tbody>{visibleRequests.map((item) => (
               <tr key={item.id}>
                 <td><strong>{item.applicantName}</strong><small>{item.employeeId} · {item.applicantRole.replace('_', ' ')}</small></td>
                 <td>{item.leaveType}</td>

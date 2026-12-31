@@ -56,7 +56,8 @@ public class CommunicationService {
                 FROM conversation_members mine
                 JOIN conversations c ON c.id = mine.conversation_id
                 LEFT JOIN conversation_members other_member
-                  ON other_member.conversation_id = c.id AND other_member.user_id <> ?
+                  ON c.kind = 'PRIVATE'
+                 AND other_member.conversation_id = c.id AND other_member.user_id <> ?
                 LEFT JOIN users other_user ON other_user.id = other_member.user_id
                 LEFT JOIN messages m ON m.conversation_id = c.id
                 LEFT JOIN message_receipts r ON r.message_id = m.id AND r.user_id = ?
@@ -220,6 +221,19 @@ public class CommunicationService {
 
     @Transactional
     public void markRead(String messageId, UserPrincipal actor) {
+        MessageAccess message = jdbc.query("""
+                SELECT conversation_id, sender_id FROM messages WHERE id = ?
+                """, rs -> rs.next()
+                ? new MessageAccess(rs.getString("conversation_id"), rs.getString("sender_id"))
+                : null, messageId);
+        if (message == null) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Message not found");
+        }
+        requireMember(message.conversationId(), actor.id());
+        if (message.senderId().equals(actor.id())) return;
+        jdbc.update("""
+                INSERT IGNORE INTO message_receipts (message_id, user_id) VALUES (?, ?)
+                """, messageId, actor.id());
         int changed = jdbc.update("""
                 UPDATE message_receipts SET read_at = COALESCE(read_at, CURRENT_TIMESTAMP(6)),
                     delivered_at = COALESCE(delivered_at, CURRENT_TIMESTAMP(6))
@@ -347,8 +361,7 @@ public class CommunicationService {
 
     private void requireFeedManager(UserPrincipal actor) {
         if (!actor.role().equals(UserRole.ADMIN.name())
-                && !actor.role().equals(UserRole.HR.name())
-                && !actor.role().equals(UserRole.PROJECT_MANAGER.name())) {
+                && !actor.role().equals(UserRole.HR.name())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "You may not manage feed updates");
         }
     }
@@ -386,5 +399,8 @@ public class CommunicationService {
 
     private record AttachmentMetadata(String storedFilename, String originalFilename, String contentType,
                                       String conversationId) {
+    }
+
+    private record MessageAccess(String conversationId, String senderId) {
     }
 }

@@ -38,7 +38,10 @@ import java.io.IOException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "app.cors-origins=http://localhost:5173"
+)
 class CommunicationIntegrationTest {
 
     @Autowired
@@ -125,6 +128,11 @@ class CommunicationIntegrationTest {
         var sent = communication.sendMessage(conversation.id(), "Confidential update", null, firstPrincipal);
 
         assertThat(communication.unreadCounts(secondPrincipal).messages()).isEqualTo(1);
+        communication.markRead(sent.id(), firstPrincipal);
+        assertThat(communication.unreadCounts(secondPrincipal).messages()).isEqualTo(1);
+        assertThatThrownBy(() -> communication.markRead(sent.id(), outsiderPrincipal))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("not a member");
         assertThat(communication.notifications(secondPrincipal)).hasSize(1);
         assertThatThrownBy(() -> communication.messages(conversation.id(), outsiderPrincipal))
                 .isInstanceOf(ApiException.class)
@@ -137,6 +145,17 @@ class CommunicationIntegrationTest {
 
         assertThat(communication.messages(conversation.id(), secondPrincipal).getFirst().readAt()).isNotNull();
         assertThat(communication.unreadCounts(secondPrincipal).messages()).isZero();
+    }
+
+    @Test
+    void conversationsAlwaysExposeOnlyTheDatabaseGeneralChat() {
+        for (int attempt = 0; attempt < 3; attempt++) {
+            assertThat(communication.conversations(firstPrincipal))
+                    .filteredOn(conversation -> conversation.kind().equals("GENERAL"))
+                    .hasSize(1);
+        }
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM conversations WHERE kind = 'GENERAL'", Long.class)).isEqualTo(1);
     }
 
     @Test

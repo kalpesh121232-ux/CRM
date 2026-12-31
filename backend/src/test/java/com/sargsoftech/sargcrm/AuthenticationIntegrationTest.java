@@ -171,6 +171,25 @@ class AuthenticationIntegrationTest {
     }
 
     @Test
+    void hrCannotEditAdminAccountThroughTheUserManagementApi() {
+        AuthResponse admin = setupAdmin();
+        UserResponse hr = createUser(admin.accessToken(), "hr.profile", "hr.profile@example.test", UserRole.HR);
+        AuthResponse hrLogin = changeTemporaryPasswordAndSignIn(
+                hr.username(), login(hr.username(), "EmployeePassword123"), "EmployeePassword123");
+
+        ResponseEntity<String> denied = restTemplate.exchange(
+                "/api/users/" + admin.user().id(),
+                HttpMethod.PUT,
+                new HttpEntity<>(new UserUpdateRequest(
+                        admin.user().employeeId(), admin.user().username(), admin.user().email(),
+                        admin.user().displayName(), admin.user().role(), true
+                ), authorizationHeaders(hrLogin.accessToken())),
+                String.class
+        );
+        assertThat(denied.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
     void passwordResetForcesChangeAndRevokesExistingSessions() {
         AuthResponse admin = setupAdmin();
         UserResponse employee = createUser(admin.accessToken(), "employee01", "employee@example.test", UserRole.EMPLOYEE);

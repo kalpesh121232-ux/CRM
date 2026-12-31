@@ -31,8 +31,10 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -183,6 +185,10 @@ public class AttendanceService {
                 sessionsByUser.computeIfAbsent(open.getUser().getId(), ignored -> new ArrayList<>()).add(open);
             }
         }
+        Set<String> approvedLeave = new HashSet<>(jdbcTemplate.queryForList("""
+                SELECT applicant_id FROM leave_requests
+                WHERE status = 'APPROVED' AND start_date <= ? AND end_date >= ?
+                """, String.class, date, date));
 
         return users.findAllByOrderByDisplayNameAsc().stream()
                 .filter(UserAccount::isActive)
@@ -192,8 +198,9 @@ public class AttendanceService {
                             .filter(session -> session.getCheckedOutAt() == null)
                             .findFirst()
                             .orElse(null);
-                    String status = open != null
-                            ? "Present"
+                    boolean attended = !daySessions.isEmpty();
+                    String status = attended ? "Present"
+                            : approvedLeave.contains(user.getId()) ? "On leave"
                             : dayStatus(date, daySessions, now, policy, zone);
                     return new AttendanceTeamMemberResponse(
                             user.getId(),
@@ -201,7 +208,8 @@ public class AttendanceService {
                             user.getDisplayName(),
                             user.getRole(),
                             status,
-                            open == null ? null : open.getStartedAt(),
+                            open != null ? open.getStartedAt()
+                                    : daySessions.stream().map(AttendanceSession::getStartedAt).min(Instant::compareTo).orElse(null),
                             open != null
                     );
                 })

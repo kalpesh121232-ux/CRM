@@ -6,7 +6,7 @@ import { useAuth } from '../auth/AuthContext';
 import { StatusState } from '../components/StatusState';
 import type { FeedRecord, Role } from '../types';
 
-const FEED_MANAGERS: Role[] = ['ADMIN', 'HR', 'PROJECT_MANAGER'];
+const FEED_MANAGERS: Role[] = ['ADMIN', 'HR'];
 
 export function FeedPage() {
   const { token, user } = useAuth();
