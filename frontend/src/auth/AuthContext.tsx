@@ -23,10 +23,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [signInPending, setSignInPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const sessionGeneration = useMemo(() => ({ current: 0 }), []);
 
   useEffect(() => {
     const onRefresh = (event: Event) => {
-      const response = (event as CustomEvent<{ accessToken: string; user: UserProfile }>).detail;
+      const response = (event as CustomEvent<{ accessToken: string; user: UserProfile; generation: number }>).detail;
+      if (!api.isCurrentSessionGeneration(response.generation)) return;
       setToken(response.accessToken);
       setUser(response.user);
       setError(null);
@@ -41,22 +43,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('sargcrm:session-refreshed', onRefresh);
       window.removeEventListener('sargcrm:session-expired', onExpired);
     };
-  }, []);
+  }, [sessionGeneration]);
 
   useEffect(() => {
+    const bootstrapGeneration = sessionGeneration.current;
     api.refresh()
       .then((response) => {
+        if (sessionGeneration.current !== bootstrapGeneration) return;
         setToken(response.accessToken);
         setUser(response.user);
       })
       .catch((cause: unknown) => {
+        if (sessionGeneration.current !== bootstrapGeneration) return;
         if (cause instanceof Error && 'status' in cause && cause.status === 401) return;
         setError(cause instanceof Error ? cause.message : 'Cannot connect to server');
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [sessionGeneration]);
 
   const signIn = useCallback(async (username: string, password: string) => {
+    sessionGeneration.current += 1;
+    api.invalidateSession();
     setSignInPending(true);
     setError(null);
     try {
@@ -70,9 +77,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setSignInPending(false);
     }
-  }, []);
+  }, [sessionGeneration]);
 
   const setup = useCallback(async (payload: SetupPayload) => {
+    sessionGeneration.current += 1;
+    api.invalidateSession();
     setLoading(true);
     setError(null);
     try {
@@ -86,26 +95,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [sessionGeneration]);
 
   const signOut = useCallback(async () => {
-    if (token) {
-      try {
-        await api.logout(token);
-      } catch {
-        // Clear the in-memory session if the server is unavailable.
-      }
-    }
+    const logoutToken = token;
+    sessionGeneration.current += 1;
+    api.invalidateSession();
+    setLoading(false);
     setToken(null);
     setUser(null);
-  }, [token]);
+    setError(null);
+    try {
+      await api.logout(logoutToken ?? undefined);
+    } catch {
+      // The local session is already cleared; cookie/server revocation is best-effort.
+    }
+  }, [token, sessionGeneration]);
 
   const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
     if (!token) throw new Error('You are not signed in');
     await api.changePassword(token, currentPassword, newPassword);
+    sessionGeneration.current += 1;
+    api.invalidateSession();
     setToken(null);
     setUser(null);
-  }, [token]);
+  }, [token, sessionGeneration]);
 
   const clearError = useCallback(() => setError(null), []);
 

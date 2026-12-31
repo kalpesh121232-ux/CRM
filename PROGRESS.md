@@ -1,5 +1,45 @@
 # SargCRM implementation progress
 
+## Consolidated master audit — 2026-12-31
+
+**Audit status:** Initial source and baseline verification completed. No application source changes were made before the register was prepared.
+
+### Master register
+
+- `AUDIT_ISSUE_REGISTER.md` contains the consolidated register for all original issues 1–140 plus newly discovered issues 141–152.
+- Status categories: Confirmed, Already Fixed, Not Found, and Needs Investigation.
+- Baseline frontend: dependency install succeeded; typecheck passed; lint passed with one Fast Refresh warning; production build passed.
+- Baseline backend: Maven compile passed. Full isolated test database run executed 47 tests; 42 passed, 1 failed, 4 errored.
+- Confirmed baseline blockers:
+  - Authentication test setup deletes users while attendance-session rows still reference them.
+  - The leave dashboard test asserts the incorrect workforce-minus-present absence formula.
+  - Login attempt limiting counts broad source IP plus identifier and has no trusted-proxy configuration.
+- Environment: MySQL 8 and Maven are available; source and test database names are `sargcrm` and `sargcrm_test`.
+- Safety: only isolated test database verification is used; the real application database will not be used for destructive tests.
+
+### Local implementation and verification
+
+- **Fixed and verified:** login no longer waits for session bootstrap on the auth routes; the bootstrap promise result is ignored after an explicit login/setup/logout/password-change transition; local logout clears in-memory state immediately; login, setup, logout, and authenticated refresh retry were exercised in the browser.
+- **Fixed and verified:** mobile menu toggles, the sidebar close button closes it, and mobile drawer state resets on route changes. Browser smoke testing at 390px confirmed the protected dashboard and menu controls render.
+- **Fixed and verified:** removed external Google Fonts loading for offline-local consistency and made base chat message bubbles use the chocolate palette.
+- **Fixed and verified:** login throttling keeps the per-identifier limit and adds a separate higher source-IP threshold. Forwarded addresses are considered only when the direct peer is explicitly trusted; Spring forwarded-header processing is disabled.
+- **Fixed and verified:** repaired foreign-key cleanup in authentication/attendance integration tests and replaced the leave-dashboard test's workforce-minus-present assertion with a status-based absence assertion.
+- **Frontend checks:** `npm run typecheck`, `npm run lint`, `npm run build`, and `node --test tests/*.test.mjs` passed (6 tests); lint has one pre-existing non-fatal Fast Refresh warning in `AuthContext.tsx`.
+- **Backend checks:** `mvn -DskipTests compile` and full `mvn verify` passed against `sargcrm_test` (52 tests, 0 failures/errors). Added a direct source-IP threshold integration check, no-token logout cookie-clear check, and trusted-proxy resolver unit tests. Do not point integration tests at a working/application database; their setup/cleanup intentionally deletes test records.
+- **Local integration:** frontend returned HTTP 200; backend health returned `UP`; local application and isolated test MySQL schemas migrated through Flyway V17; initial Admin setup, dashboard rendering, sign-out, re-login, mobile drawer, and chat route were exercised. The browser console logged expected 401 refresh attempts before setup/session restoration. The temporary backend process was stopped after verification.
+- **GitHub Actions:** run 53013691202 for `aea6ad6c154ba8789928e54225ebad65cc9cb417` failed in backend tests; frontend job passed. The CI run reported one stale leave absence assertion and 12 foreign-key cleanup errors (attendance/authentication test setup). These were fixed and pass locally; CI was not rerun.
+- **Security review:** fixed the stale refresh/logout race by generation-checking refresh events and retries, waiting for a pending refresh before logout, sending cookie logout without requiring an access token, and serializing a new login behind logout. Kept per-identifier throttling and added a separate configurable 100-failure source-IP threshold; `X-Forwarded-For` is used only when the direct peer matches an explicitly configured `TRUSTED_PROXIES` address. Added a migration index for the source-IP query. All focused tests and the full backend/frontend suites pass. No commit or push was made.
+
+### Remaining verification
+
+- The full audit register still marks module-wide role/API/file/UI/performance/browser coverage as **Needs Investigation**; this pass did not exhaustively verify all 10 phases.
+- Security follow-up is implemented and covered by session-generation tests, no-token logout integration coverage, IP/identifier threshold tests, and trusted/untrusted forwarded-header tests. No live-browser delayed-refresh race scenario was run.
+- Production dependency audit (`npm audit --omit=dev --audit-level=high`) reports zero vulnerabilities. `npm ci` reported 15 total dependency findings; development dependencies were not fully triaged.
+- Responsive verification was a browser smoke test at 390px, not a complete viewport/accessibility matrix.
+- Maven tests ran on the installed Java 27 runtime while compiling for Java 21; this environment did not provide Java 21 for a separate local runtime verification.
+- A dedicated local secret-scanning/parallel-validation tool was not available in the exposed toolset; no secrets were added, and `git diff --check` passed.
+- No commit or push was made.
+
 ## Phase 1 — Repository, backend skeleton, database, and CI
 
 - **Done:** moved the project from `sargcrm-full-github/` to the repository root; placed the React application in `frontend/`; added root npm forwarding scripts; added a Java 21/Spring Boot backend, Flyway migration, MySQL 8 configuration, health endpoint, frontend/backend CI workflow, setup and database notes; installed/selected Java 21, Maven, Node 22, and MySQL 8 locally; created a private `.env.local` and dedicated local MySQL database user.
@@ -64,7 +104,7 @@
 | 6 | Projects, tasks, daily reports, and scope enforcement | Done; tested locally |
 | 7 | Complaints, performance, hiring, onboarding, and uploads | Done; tested locally |
 | 8 | Accounts and Executive Collection | Done; tested locally |
-| 9 | Security review, full testing, operations/deployment docs | Done; hosted CI passed; AWS deployment excluded |
+| 9 | Security review, full testing, operations/deployment docs | Prior work done; the later aea6ad6 CI run failed on backend test cleanup/assertion issues now fixed and locally verified; AWS deployment excluded |
 
 ## Role-testing Fix Plan — requested batches
 
@@ -100,3 +140,11 @@
 - **Tested:** `FinanceCollectionIntegrationTest` passed (3 tests), including dynamic Business/GP submissions, persisted executive attribution, empty-GP rejection, and Admin success with Employee/HR/Project Manager denials for finance/collection access. V16 applied successfully on isolated `sargcrm_test`. Frontend typecheck, lint, and production build passed; lint reports the existing AuthContext Fast Refresh warning. Full `mvn verify` was also attempted: the changed collection tests and 28 other tests passed, but 18 Authentication/Attendance test setups errored while deleting users referenced by existing attendance-session/notification rows in the shared test schema. The application schema was not used.
 - **Requirements source note:** the requested Fix Plan PDF was not available in the workspace; these E/V changes follow the requested batch and the existing legacy collection field definitions inspected in `legacy/`.
 - **Remaining:** No remaining fix-plan batches. Team Leader was not tested, per the requested role scope.
+
+### Supplemental 23-point checklist — Phase 1
+
+- **Item 1 — Done, verification pending:** Removed duplicate chat-bubble/composer styling from `frontend/src/index.css`; kept chat presentation in `frontend/src/components/AppShell.css`, replaced the violet unread-conversation badge with a chocolate color, and gave the composer a dark input with visible placeholder/focus styling. Message sender/timestamp, empty state, retry state, and scroll-preservation behavior remain in `frontend/src/pages/MessagesPage.tsx`. Frontend typecheck, lint, production build, and all 6 Node tests passed. No authenticated browser chat session was available for visual verification.
+- **Item 2 — Done, verified:** Mobile drawer state, close/backdrop behavior, scroll lock, Escape handling, and route-close behavior are implemented in `frontend/src/components/AppShell.tsx` and `frontend/src/components/Sidebar.tsx`; the earlier 390px browser smoke is recorded above.
+- **Item 3 — Done, verification pending:** `frontend/src/pages/LoginPage.tsx` retains the controlled username on failure, clears the prior auth error at submission, uses the password input type, and disables the submit button while `signInPending`. No wrong-password browser test was possible in this run.
+- **Item 4 — Done, verification pending:** Replaced the draggable viewport-fixed Messages action with a Messages icon link in the normal-flow topbar in `frontend/src/components/AppShell.tsx`; this prevents it covering page inputs/actions and the chat composer. `frontend/src/components/AppShell.css` hides the date and tightens topbar spacing on mobile. Visual verification was blocked because the local backend was not running; the frontend proxy returned HTTP 500 for `/api/auth/refresh`.
+- **Verification:** `npm run typecheck`, `npm run lint` (0 errors; one existing Fast Refresh warning), `npm run build`, `node --test tests/*.test.mjs` (6/6), and `git diff --check` passed. The 140-item `AUDIT_ISSUE_REGISTER.md` remains unchanged and open for follow-up; no commit or push was made.

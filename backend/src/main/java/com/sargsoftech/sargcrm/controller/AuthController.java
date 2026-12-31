@@ -10,6 +10,7 @@ import com.sargsoftech.sargcrm.dto.UserResponse;
 import com.sargsoftech.sargcrm.security.UserPrincipal;
 import com.sargsoftech.sargcrm.service.AuthService;
 import com.sargsoftech.sargcrm.service.AuthSession;
+import com.sargsoftech.sargcrm.service.ClientIpResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
@@ -28,10 +29,16 @@ public class AuthController {
 
     private final AuthService authService;
     private final RefreshCookieFactory cookieFactory;
+    private final ClientIpResolver clientIpResolver;
 
-    public AuthController(AuthService authService, RefreshCookieFactory cookieFactory) {
+    public AuthController(
+            AuthService authService,
+            RefreshCookieFactory cookieFactory,
+            ClientIpResolver clientIpResolver
+    ) {
         this.authService = authService;
         this.cookieFactory = cookieFactory;
+        this.clientIpResolver = clientIpResolver;
     }
 
     @PostMapping("/setup")
@@ -44,7 +51,7 @@ public class AuthController {
             @Valid @RequestBody LoginRequest request,
             HttpServletRequest servletRequest
     ) {
-        return withSession(authService.login(request, servletRequest.getRemoteAddr()));
+        return withSession(authService.login(request, clientIpResolver.resolve(servletRequest)));
     }
 
     @PostMapping("/auth/refresh")

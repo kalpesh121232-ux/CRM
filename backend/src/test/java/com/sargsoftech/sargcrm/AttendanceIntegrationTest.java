@@ -254,6 +254,7 @@ class AttendanceIntegrationTest {
         jdbcTemplate.update("DELETE FROM attendance_corrections");
         jdbcTemplate.update("DELETE FROM attendance_sessions");
         jdbcTemplate.update("DELETE FROM office_calendar_days");
+        jdbcTemplate.update("DELETE FROM notifications");
         jdbcTemplate.update("DELETE FROM audit_logs");
         jdbcTemplate.update("DELETE FROM login_events");
         jdbcTemplate.update("DELETE FROM refresh_tokens");

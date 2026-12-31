@@ -17,22 +17,27 @@ public class LoginAttemptService {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public boolean isThrottled(String identifierHash, String sourceIp, Instant since, int limit) {
+    public boolean isThrottled(
+            String identifierHash,
+            String sourceIp,
+            Instant since,
+            int identifierLimit,
+            int sourceIpLimit
+    ) {
         Timestamp cutoff = Timestamp.from(since);
         Long byIdentifier = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM login_events WHERE identifier_hash = ? AND source_ip = ? AND succeeded = FALSE AND occurred_at >= ?",
+                "SELECT COUNT(*) FROM login_events WHERE identifier_hash = ? AND succeeded = FALSE AND occurred_at >= ?",
                 Long.class,
                 identifierHash,
-                sourceIp,
                 cutoff
         );
-        Long byAddress = jdbcTemplate.queryForObject(
+        Long bySourceIp = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM login_events WHERE source_ip = ? AND succeeded = FALSE AND occurred_at >= ?",
                 Long.class,
                 sourceIp,
                 cutoff
         );
-        return byIdentifier >= limit || byAddress >= limit;
+        return byIdentifier >= identifierLimit || bySourceIp >= sourceIpLimit;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)

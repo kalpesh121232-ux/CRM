@@ -13,4 +13,6 @@ For production configuration, release checks, backups, and recovery, see [operat
 
 The API health check is at `http://localhost:8080/actuator/health`. The access token stays in browser memory; the rotating refresh token is an HttpOnly cookie. For local HTTP development, set `REFRESH_COOKIE_SECURE=false`; production must use HTTPS and set it to `true`.
 
+Login failures are limited per account identifier and separately by source IP. The source-IP limit defaults to 100 failures per configured login window, so users behind a shared NAT do not share the lower per-account threshold. Forwarded client addresses are ignored unless the immediate peer address is explicitly listed in `TRUSTED_PROXIES`; only configure the exact addresses of proxies you operate, and ensure those proxies overwrite `X-Forwarded-For`.
+
 The root `npm run dev`, `npm run build`, `npm run lint`, and `npm run typecheck` commands forward to `frontend/`. The backend requires a reachable MySQL instance and does not fall back to an embedded database. No development users are seeded; production never gets shared sample passwords.

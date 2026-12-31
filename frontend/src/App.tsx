@@ -36,10 +36,7 @@ function ProtectedRoute({ children, roles }: { children: ReactNode; roles?: Role
 }
 
 function AuthRoute({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth();
-  if (loading) {
-    return <div className="app-loading" role="status"><span /><p>Loading…</p></div>;
-  }
+  const { user } = useAuth();
   if (user) return <Navigate to={user.forcePasswordChange ? '/change-password' : '/'} replace />;
   return <>{children}</>;
 }

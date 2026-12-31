@@ -9,6 +9,7 @@ import com.sargsoftech.sargcrm.dto.UserCreateRequest;
 import com.sargsoftech.sargcrm.dto.UserResponse;
 import com.sargsoftech.sargcrm.dto.UserUpdateRequest;
 import com.sargsoftech.sargcrm.entity.UserRole;
+import com.sargsoftech.sargcrm.service.LoginAttemptService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +24,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.time.Instant;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -34,11 +37,20 @@ class AuthenticationIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private LoginAttemptService loginAttempts;
+
     @Value("${app.setup-token}")
     private String setupToken;
 
     @BeforeEach
     void clearIdentityData() {
+        jdbcTemplate.update("DELETE FROM attendance_corrections");
+        jdbcTemplate.update("DELETE FROM attendance_sessions");
+        jdbcTemplate.update("DELETE FROM leave_attachments");
+        jdbcTemplate.update("DELETE FROM leave_requests");
+        jdbcTemplate.update("DELETE FROM leave_balances");
+        jdbcTemplate.update("DELETE FROM notifications");
         jdbcTemplate.update("DELETE FROM audit_logs");
         jdbcTemplate.update("DELETE FROM login_events");
         jdbcTemplate.update("DELETE FROM refresh_tokens");
@@ -129,6 +141,43 @@ class AuthenticationIntegrationTest {
                 AuthResponse.class
         );
         assertThat(rotatedWorks.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void logoutClearsRefreshCookieWithoutAnAccessToken() {
+        ResponseEntity<Void> response = restTemplate.postForEntity("/api/auth/logout", null, Void.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(response.getHeaders().getFirst(HttpHeaders.SET_COOKIE))
+                .contains("Max-Age=0")
+                .contains("HttpOnly");
+    }
+
+    @Test
+    void identifierLimitRemainsIndependentFromHigherSourceIpLimit() {
+        Instant now = Instant.now();
+        Instant cutoff = now.minusSeconds(60);
+
+        for (int index = 0; index < 3; index++) {
+            jdbcTemplate.update("""
+                    INSERT INTO login_events (identifier_hash, source_ip, succeeded, occurred_at)
+                    VALUES (?, ?, FALSE, ?)
+                    """, "same-account", "198.51.100." + (index + 1), now);
+        }
+        assertThat(loginAttempts.isThrottled("same-account", "198.51.100.1", cutoff, 3, 5)).isTrue();
+
+        for (int index = 0; index < 4; index++) {
+            jdbcTemplate.update("""
+                    INSERT INTO login_events (identifier_hash, source_ip, succeeded, occurred_at)
+                    VALUES (?, ?, FALSE, ?)
+                    """, "other-account-" + index, "203.0.113.10", now);
+        }
+        assertThat(loginAttempts.isThrottled("fresh-account", "203.0.113.10", cutoff, 3, 5)).isFalse();
+        jdbcTemplate.update("""
+                INSERT INTO login_events (identifier_hash, source_ip, succeeded, occurred_at)
+                VALUES (?, ?, FALSE, ?)
+                """, "another-account", "203.0.113.10", now);
+        assertThat(loginAttempts.isThrottled("fresh-account", "203.0.113.10", cutoff, 3, 5)).isTrue();
     }
 
     @Test

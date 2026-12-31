@@ -1,5 +1,6 @@
 import type { AttendanceHistory, AttendancePolicy, AttendanceReview, AttendanceSummary, AttendanceTeamMember, AttendanceWorkMode, AuthResponse, CalendarDay, ChatMessage, ChatMessagePage, CollectionLink, CollectionSubmission, ComplaintRecord, ConversationSummary, CreatedCollectionLink, DailyReport, DashboardData, DirectoryUser, EmployeeProfile, EmployeeProfileContactPayload, EmployeeProfileUpdatePayload, FeedRecord, FinanceAccount, FinanceSummary, FinanceTransaction, HiringCandidate, HrFile, LeaveBalance, LeavePolicy, LeaveRequestRecord, LeaveStatus, LeaveType, NotificationItem, OnboardingRecord, PerformanceRecord, ProjectFile, ProjectRecord, PublicCollectionForm, SetupPayload, TaskComment, TaskRecord, UnreadCounts, UserCreatePayload, UserProfile, UserUpdatePayload } from '../types';
 import { retryUnauthorized } from './retry';
+import { SessionEpoch } from './sessionEpoch';
 
 export type ApiError = Error & { status?: number };
 
@@ -7,15 +8,27 @@ const apiBaseUrl = ((import.meta.env.VITE_API_URL as string | undefined) ?? '/ap
 const webSocketEndpoint = new URL(apiBaseUrl, window.location.origin);
 export const webSocketUrl = `${webSocketEndpoint.protocol === 'https:' ? 'wss:' : 'ws:'}//${webSocketEndpoint.host}/ws`;
 let refreshInFlight: Promise<AuthResponse> | null = null;
+let logoutInFlight: Promise<void> | null = null;
+const sessionEpoch = new SessionEpoch();
 
 async function request<T>(path: string, token?: string, init: RequestInit = {}): Promise<T> {
+  const requestGeneration = sessionEpoch.capture();
   const response = await send(path, token, init);
   const authenticatedResponse = await retryUnauthorized(
     response,
     Boolean(token),
-    (refreshedToken) => send(path, refreshedToken, init),
-    refreshSession,
-    () => window.dispatchEvent(new Event('sargcrm:session-expired')),
+    (refreshedToken) => {
+      if (!sessionEpoch.isCurrent(requestGeneration)) {
+        throw new Error('The session ended before this request could be retried');
+      }
+      return send(path, refreshedToken, init);
+    },
+    () => refreshSession(requestGeneration),
+    () => {
+      if (sessionEpoch.isCurrent(requestGeneration)) {
+        window.dispatchEvent(new Event('sargcrm:session-expired'));
+      }
+    },
   );
   return parseResponse<T>(authenticatedResponse);
 }
@@ -69,12 +82,21 @@ async function responseError(response: Response): Promise<ApiError> {
   return error;
 }
 
-function refreshSession(): Promise<AuthResponse> {
+function refreshSession(requestGeneration: number): Promise<AuthResponse> {
+  if (!sessionEpoch.isCurrent(requestGeneration)) {
+    return Promise.reject(new Error('The session ended before it could be refreshed'));
+  }
   if (!refreshInFlight) {
+    const refreshGeneration = requestGeneration;
     refreshInFlight = send('/auth/refresh', undefined, { method: 'POST' })
       .then(parseResponse<AuthResponse>)
       .then((result) => {
-        window.dispatchEvent(new CustomEvent<AuthResponse>('sargcrm:session-refreshed', { detail: result }));
+        if (sessionEpoch.isCurrent(refreshGeneration)) {
+          window.dispatchEvent(new CustomEvent<AuthResponse & { generation: number }>(
+            'sargcrm:session-refreshed',
+            { detail: { ...result, generation: refreshGeneration } },
+          ));
+        }
         return result;
       })
       .finally(() => { refreshInFlight = null; });
@@ -83,14 +105,33 @@ function refreshSession(): Promise<AuthResponse> {
 }
 
 export const api = {
-  login: (username: string, password: string) =>
-    request<AuthResponse>('/auth/login', undefined, { method: 'POST', body: JSON.stringify({ username, password }) }),
-  setup: (payload: SetupPayload) =>
-    request<AuthResponse>('/setup', undefined, { method: 'POST', body: JSON.stringify(payload) }),
+  invalidateSession: () => sessionEpoch.invalidate(),
+  isCurrentSessionGeneration: (generation: number) => sessionEpoch.isCurrent(generation),
+  login: async (username: string, password: string) => {
+    if (logoutInFlight) await logoutInFlight;
+    return request<AuthResponse>('/auth/login', undefined, { method: 'POST', body: JSON.stringify({ username, password }) });
+  },
+  setup: async (payload: SetupPayload) => {
+    if (logoutInFlight) await logoutInFlight;
+    return request<AuthResponse>('/setup', undefined, { method: 'POST', body: JSON.stringify(payload) });
+  },
   me: (token: string) => request<{ user: UserProfile }>('/auth/me', token),
   refresh: () => request<AuthResponse>('/auth/refresh', undefined, { method: 'POST' }),
   dashboard: (token: string, signal?: AbortSignal) => request<DashboardData>('/dashboard', token, { signal }),
-  logout: (token: string) => request<void>('/auth/logout', token, { method: 'POST' }),
+  logout: async (token?: string) => {
+    const requestPromise = (async () => {
+      const pendingRefresh = refreshInFlight;
+      if (pendingRefresh) await pendingRefresh.catch(() => undefined);
+      await request<void>('/auth/logout', token, { method: 'POST' });
+    })();
+    const barrier = requestPromise.catch(() => undefined);
+    logoutInFlight = barrier;
+    try {
+      await requestPromise;
+    } finally {
+      if (logoutInFlight === barrier) logoutInFlight = null;
+    }
+  },
   changePassword: (token: string, currentPassword: string, newPassword: string) =>
     request<void>('/auth/password', token, { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) }),
   users: (token: string, search = '') =>
@@ -361,14 +402,24 @@ function uploadHrFile(path: string, token: string, file: File): Promise<HrFile> 
 }
 
 async function download(path: string, token: string, accept = 'application/octet-stream'): Promise<Blob> {
+  const requestGeneration = sessionEpoch.capture();
   const init: RequestInit = { headers: { Accept: accept } };
   const response = await send(path, token, init);
   const authenticatedResponse = await retryUnauthorized(
     response,
     true,
-    (refreshedToken) => send(path, refreshedToken, init),
-    refreshSession,
-    () => window.dispatchEvent(new Event('sargcrm:session-expired')),
+    (refreshedToken) => {
+      if (!sessionEpoch.isCurrent(requestGeneration)) {
+        throw new Error('The session ended before this request could be retried');
+      }
+      return send(path, refreshedToken, init);
+    },
+    () => refreshSession(requestGeneration),
+    () => {
+      if (sessionEpoch.isCurrent(requestGeneration)) {
+        window.dispatchEvent(new Event('sargcrm:session-expired'));
+      }
+    },
   );
   if (!authenticatedResponse.ok) throw await responseError(authenticatedResponse);
   return authenticatedResponse.blob();
