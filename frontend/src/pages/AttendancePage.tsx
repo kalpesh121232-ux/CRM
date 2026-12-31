@@ -171,11 +171,12 @@ export function AttendancePage({ teamMode = false }: { teamMode?: boolean }) {
         </div>
         {team.length === 0 ? <p className="muted">No active employees were found.</p> : (
           <div className="table-scroll"><table className="data-table">
-            <thead><tr><th>Employee</th><th>Role</th><th>Status</th><th>Check-in</th></tr></thead>
+            <thead><tr><th>Employee</th><th>Role</th><th>Status</th><th>Work mode</th><th>Check-in</th></tr></thead>
             <tbody>{team.map((member) => <tr key={member.userId}>
               <td><strong>{member.displayName}</strong><small>{member.employeeId}</small></td>
               <td>{member.role.replace('_', ' ')}</td>
               <td><span className={`status-pill status-${member.status.toLowerCase()}`}>{member.status || '—'}</span></td>
+              <td>{member.workMode ?? '—'}</td>
               <td>{member.startedAt ? new Intl.DateTimeFormat([], { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }).format(new Date(member.startedAt)) : '—'}</td>
             </tr>)}</tbody>
           </table></div>
@@ -209,11 +210,12 @@ export function AttendancePage({ teamMode = false }: { teamMode?: boolean }) {
         </div>
         {visibleHistory.length === 0 ? <p className="muted">No attendance sessions match this filter.</p> : (
           <div className="table-scroll"><table className="data-table">
-            <thead><tr><th>Check-in</th><th>Check-out</th><th>Segment</th><th>Duration</th><th>Review</th></tr></thead>
+            <thead><tr><th>Check-in</th><th>Check-out</th><th>Segment</th><th>Work mode</th><th>Duration</th><th>Review</th></tr></thead>
             <tbody>{visibleHistory.map((item) => <tr key={item.id}>
               <td>{formatIndiaDateTime(item.startedAt)}</td>
               <td>{item.checkedOutAt ? formatIndiaDateTime(item.checkedOutAt) : 'Open'}</td>
               <td>{item.type}</td>
+              <td>{item.workMode}</td>
               <td>{formatDuration(item.durationSeconds)}</td>
               <td>{item.reviewRequired ? 'Awaiting HR/Admin' : '—'}</td>
             </tr>)}</tbody>
@@ -226,7 +228,7 @@ export function AttendancePage({ teamMode = false }: { teamMode?: boolean }) {
         {reviews.length === 0 ? <p className="muted">No overtime sessions require review.</p> : (
           <div className="review-list">{reviews.map((review) => (
             <article className="review-card" key={review.id}>
-              <div><strong>{review.displayName}</strong><small>{review.employeeId} · Started {formatIndiaDateTime(review.startedAt)}</small>
+              <div><strong>{review.displayName}</strong><small>{review.employeeId} · {review.workMode} · Started {formatIndiaDateTime(review.startedAt)}</small>
                 <span>Current duration: {review.checkedOutAt ? formatDuration(review.durationSeconds) : 'Open session'}</span></div>
               <label>Correct checkout<input type="datetime-local" value={checkoutValues[review.id] ?? ''} onChange={(event) => setCheckoutValues((values) => ({ ...values, [review.id]: event.target.value }))} /></label>
               <label>Reason<input maxLength={500} value={reasons[review.id] ?? ''} onChange={(event) => setReasons((values) => ({ ...values, [review.id]: event.target.value }))} /></label>

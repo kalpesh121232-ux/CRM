@@ -25,9 +25,12 @@ export interface AttendanceDay {
   overtimeSeconds: number;
 }
 
+export type AttendanceWorkMode = 'WFO' | 'WFH';
+
 export interface AttendanceSummary {
   checkedIn: boolean;
   startedAt: string | null;
+  workMode: AttendanceWorkMode | null;
   regularSecondsToday: number;
   regularSecondsThisWeek: number;
   overtimeSecondsThisWeek: number;
@@ -40,6 +43,7 @@ export interface AttendanceHistory {
   startedAt: string;
   checkedOutAt: string | null;
   type: 'REGULAR' | 'OVERTIME';
+  workMode: AttendanceWorkMode;
   closeReason: string | null;
   durationSeconds: number;
   reviewRequired: boolean;
@@ -53,6 +57,7 @@ export interface AttendanceTeamMember {
   status: string;
   startedAt: string | null;
   checkedIn: boolean;
+  workMode: AttendanceWorkMode | null;
 }
 
 export interface AttendanceReview {
@@ -63,6 +68,7 @@ export interface AttendanceReview {
   startedAt: string;
   checkedOutAt: string | null;
   type: 'OVERTIME';
+  workMode: AttendanceWorkMode;
   closeReason: string | null;
   durationSeconds: number;
 }

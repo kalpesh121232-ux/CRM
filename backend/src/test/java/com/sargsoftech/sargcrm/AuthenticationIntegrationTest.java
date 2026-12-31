@@ -19,6 +19,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -331,6 +332,19 @@ class AuthenticationIntegrationTest {
         AuthResponse employeeSession = login(employee.username(), "EmployeePassword123");
         employeeSession = changeTemporaryPasswordAndSignIn(
                 employee.username(), employeeSession, "EmployeePassword123");
+        UserResponse hr = createUser(admin.accessToken(), "hr.user", "hr@example.test", UserRole.HR);
+        AuthResponse hrSession = login(hr.username(), "EmployeePassword123");
+        hrSession = changeTemporaryPasswordAndSignIn(hr.username(), hrSession, "EmployeePassword123");
+        UserResponse projectManager = createUser(
+                admin.accessToken(), "pm.user", "pm@example.test", UserRole.PROJECT_MANAGER);
+        AuthResponse projectManagerSession = login(projectManager.username(), "EmployeePassword123");
+        projectManagerSession = changeTemporaryPasswordAndSignIn(
+                projectManager.username(), projectManagerSession, "EmployeePassword123");
+
+        assertAttendanceWorkModeVisible(admin.accessToken());
+        assertAttendanceWorkModeVisible(employeeSession.accessToken());
+        assertAttendanceWorkModeVisible(hrSession.accessToken());
+        assertAttendanceWorkModeVisible(projectManagerSession.accessToken());
 
         ResponseEntity<String> forbidden = restTemplate.exchange(
                 "/api/attendance/team?date=2025-01-06",
@@ -350,10 +364,24 @@ class AuthenticationIntegrationTest {
                 authenticated(admin.accessToken()),
                 String.class
         );
+        ResponseEntity<String> hrAllowed = restTemplate.exchange(
+                "/api/attendance/team?date=2025-01-06",
+                HttpMethod.GET,
+                authenticated(hrSession.accessToken()),
+                String.class
+        );
+        ResponseEntity<String> managerForbidden = restTemplate.exchange(
+                "/api/attendance/team?date=2025-01-06",
+                HttpMethod.GET,
+                authenticated(projectManagerSession.accessToken()),
+                String.class
+        );
 
         assertThat(forbidden.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(forbiddenExport.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(allowed.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(hrAllowed.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(managerForbidden.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }
 
     private AuthResponse setupAdmin() {
@@ -364,6 +392,28 @@ class AuthenticationIntegrationTest {
         );
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         return response.getBody();
+    }
+
+    private void assertAttendanceWorkModeVisible(String accessToken) {
+        HttpHeaders headers = authorizationHeaders(accessToken);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        ResponseEntity<String> checkIn = restTemplate.exchange(
+                "/api/attendance/check-in",
+                HttpMethod.POST,
+                new HttpEntity<>("{\"workMode\":\"WFH\"}", headers),
+                String.class
+        );
+        ResponseEntity<String> summary = restTemplate.exchange(
+                "/api/attendance/summary",
+                HttpMethod.GET,
+                authenticated(accessToken),
+                String.class
+        );
+
+        assertThat(checkIn.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(checkIn.getBody()).contains("\"workMode\":\"WFH\"");
+        assertThat(summary.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(summary.getBody()).contains("\"workMode\":\"WFH\"");
     }
 
     private UserResponse createUser(String adminToken, String username, String email, UserRole role) {

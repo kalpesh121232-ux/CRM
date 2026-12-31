@@ -80,4 +80,10 @@
 
 - **Implemented:** messaging supports colleague search, sender role/name/avatar, Kolkata-localized dates, and emoji insertion; leave submissions notify active approvers. The floating Messages control supports remembered drag positioning, and the shared shell/status styling adds sticky-header spacing, compact loading, and messaging layout improvements.
 - **Tested:** `CommunicationIntegrationTest` and `LeaveIntegrationTest` passed (13 tests) against isolated `sargcrm_test`; authenticated-request retry tests passed (4 cases); frontend typecheck, lint, and production build passed. Lint retains the existing AuthContext Fast Refresh warning. `git diff --check` passed; the running backend health endpoint returned UP and the frontend returned HTTP 200.
-- **Remaining:** Batches 3–5 and the final Employee, HR, Admin, and Project Manager role checks. Team Leader is not included in role testing.
+- **Remaining:** Batches 4–5 and final acceptance checks. Team Leader is not included in role testing.
+
+### Batch 3 — D1–D9: Done
+
+- **Implemented:** added a WFO/WFH choice to check-in and persisted it for each attendance session using new Flyway migration V14; pre-existing sessions migrate to WFO. The selected mode survives automatic overtime-to-regular splits and is included in personal history, current-session summaries, overtime reviews, Admin/HR attendance views, and CSV exports. Existing Admin/HR team-view restrictions remain enforced.
+- **Tested:** `AttendanceIntegrationTest` passed (8 tests), including WFH persistence through history, team view, and an automatic split; the focused attendance authorization/API test passed for Employee, HR, Admin, and Project Manager, confirming each can see their own mode while only Admin/HR can access team attendance. Frontend typecheck, lint, production build, authenticated retry tests (4 cases), and `git diff --check` passed. Lint retains the existing AuthContext Fast Refresh warning. The running backend health endpoint returned UP and the frontend returned HTTP 200.
+- **Remaining:** Batches 4–5 and final acceptance checks; Team Leader is not included in role testing.

@@ -10,6 +10,7 @@ import com.sargsoftech.sargcrm.entity.AttendanceCloseReason;
 import com.sargsoftech.sargcrm.entity.AttendancePolicy;
 import com.sargsoftech.sargcrm.entity.AttendanceSession;
 import com.sargsoftech.sargcrm.entity.AttendanceType;
+import com.sargsoftech.sargcrm.entity.AttendanceWorkMode;
 import com.sargsoftech.sargcrm.entity.UserAccount;
 import com.sargsoftech.sargcrm.exception.ApiException;
 import com.sargsoftech.sargcrm.repository.AttendanceSessionRepository;
@@ -69,6 +70,11 @@ public class AttendanceService {
 
     @Transactional
     public AttendanceSummaryResponse checkIn(UserPrincipal principal) {
+        return checkIn(principal, AttendanceWorkMode.WFO);
+    }
+
+    @Transactional
+    public AttendanceSummaryResponse checkIn(UserPrincipal principal, AttendanceWorkMode workMode) {
         UserAccount user = users.findById(principal.id())
                 .filter(UserAccount::isActive)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Authentication required"));
@@ -97,7 +103,7 @@ public class AttendanceService {
                 && time.isBefore(policy.getWorkEnd())
                 ? AttendanceType.REGULAR
                 : AttendanceType.OVERTIME;
-        sessions.save(AttendanceSession.start(user, now, type, null));
+        sessions.save(AttendanceSession.start(user, now, type, null, workMode));
         auditService.record(user.getId(), "ATTENDANCE_CHECK_IN", "attendance_session", user.getId());
         return summaryForUser(user.getId(), now, policy);
     }
@@ -161,6 +167,7 @@ public class AttendanceService {
                         session.getStartedAt(),
                         session.getCheckedOutAt(),
                         session.getSessionType(),
+                        session.getWorkMode(),
                         session.getCloseReason(),
                         countedDuration(session, now, policy),
                         isAwaitingReview(session, now, policy)
@@ -199,6 +206,9 @@ public class AttendanceService {
                             .findFirst()
                             .orElse(null);
                     boolean attended = !daySessions.isEmpty();
+                    AttendanceSession latest = daySessions.stream()
+                            .max(java.util.Comparator.comparing(AttendanceSession::getStartedAt))
+                            .orElse(null);
                     String status = attended ? "Present"
                             : approvedLeave.contains(user.getId()) ? "On leave"
                             : dayStatus(date, daySessions, now, policy, zone);
@@ -210,7 +220,8 @@ public class AttendanceService {
                             status,
                             open != null ? open.getStartedAt()
                                     : daySessions.stream().map(AttendanceSession::getStartedAt).min(Instant::compareTo).orElse(null),
-                            open != null
+                            open != null,
+                            open != null ? open.getWorkMode() : latest == null ? null : latest.getWorkMode()
                     );
                 })
                 .toList();
@@ -229,6 +240,7 @@ public class AttendanceService {
                         session.getStartedAt(),
                         session.getCheckedOutAt(),
                         session.getSessionType(),
+                        session.getWorkMode(),
                         session.getCloseReason(),
                         Math.max(0, Duration.between(
                                 session.getStartedAt(),
@@ -323,6 +335,7 @@ public class AttendanceService {
                 session.getStartedAt(),
                 session.getCheckedOutAt(),
                 session.getSessionType(),
+                session.getWorkMode(),
                 session.getCloseReason(),
                 countedDuration(session, now, policies.getPolicy()),
                 false
@@ -362,7 +375,7 @@ public class AttendanceService {
         session.close(boundary, AttendanceCloseReason.AUTO_SPLIT, needsReview);
         sessions.saveAndFlush(session);
         AttendanceSession regularSegment = AttendanceSession.start(
-                session.getUser(), boundary, AttendanceType.REGULAR, session.getSegmentGroupId());
+                session.getUser(), boundary, AttendanceType.REGULAR, session.getSegmentGroupId(), session.getWorkMode());
         Instant scheduledEnd = max(boundary, workEnd(date, policy, zone));
         if (!now.isBefore(scheduledEnd)) {
             regularSegment.close(scheduledEnd, AttendanceCloseReason.AUTO_CHECKOUT, false);
@@ -422,6 +435,7 @@ public class AttendanceService {
         return new AttendanceSummaryResponse(
                 open != null,
                 open == null ? null : open.getStartedAt(),
+                open == null ? null : open.getWorkMode(),
                 todayRegular,
                 regularThisWeek,
                 overtimeThisWeek,

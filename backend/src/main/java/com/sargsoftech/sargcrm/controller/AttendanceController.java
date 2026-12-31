@@ -1,10 +1,12 @@
 package com.sargsoftech.sargcrm.controller;
 
 import com.sargsoftech.sargcrm.dto.AttendanceCorrectionRequest;
+import com.sargsoftech.sargcrm.dto.AttendanceCheckInRequest;
 import com.sargsoftech.sargcrm.dto.AttendanceHistoryResponse;
 import com.sargsoftech.sargcrm.dto.AttendanceReviewResponse;
 import com.sargsoftech.sargcrm.dto.AttendanceSummaryResponse;
 import com.sargsoftech.sargcrm.dto.AttendanceTeamMemberResponse;
+import com.sargsoftech.sargcrm.entity.AttendanceWorkMode;
 import com.sargsoftech.sargcrm.security.UserPrincipal;
 import com.sargsoftech.sargcrm.service.AttendanceService;
 import jakarta.validation.Valid;
@@ -40,8 +42,11 @@ public class AttendanceController {
     }
 
     @PostMapping("/check-in")
-    public AttendanceSummaryResponse checkIn(@AuthenticationPrincipal UserPrincipal principal) {
-        return attendance.checkIn(principal);
+    public AttendanceSummaryResponse checkIn(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody(required = false) AttendanceCheckInRequest request
+    ) {
+        return attendance.checkIn(principal, request == null ? AttendanceWorkMode.WFO : request.workMode());
     }
 
     @PostMapping("/check-out")
@@ -79,7 +84,7 @@ public class AttendanceController {
     public ResponseEntity<byte[]> exportTeam(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
     ) {
-        StringBuilder csv = new StringBuilder("Employee ID,Name,Role,Status,Check-in (Asia/Kolkata),Checked in\n");
+        StringBuilder csv = new StringBuilder("Employee ID,Name,Role,Status,Check-in (Asia/Kolkata),Work mode,Checked in\n");
         attendance.team(date).forEach(member -> csv
                 .append(csvValue(member.employeeId())).append(',')
                 .append(csvValue(member.displayName())).append(',')
@@ -88,6 +93,7 @@ public class AttendanceController {
                 .append(csvValue(member.startedAt() == null
                         ? ""
                         : member.startedAt().atZone(ZoneId.of("Asia/Kolkata")).toLocalDateTime().toString())).append(',')
+                .append(csvValue(member.workMode() == null ? "" : member.workMode().name())).append(',')
                 .append(member.checkedIn())
                 .append('\n'));
         return ResponseEntity.ok()

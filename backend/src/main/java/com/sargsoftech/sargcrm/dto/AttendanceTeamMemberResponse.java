@@ -1,5 +1,6 @@
 package com.sargsoftech.sargcrm.dto;
 
+import com.sargsoftech.sargcrm.entity.AttendanceWorkMode;
 import com.sargsoftech.sargcrm.entity.UserRole;
 
 import java.time.Instant;
@@ -11,6 +12,7 @@ public record AttendanceTeamMemberResponse(
         UserRole role,
         String status,
         Instant startedAt,
-        boolean checkedIn
+        boolean checkedIn,
+        AttendanceWorkMode workMode
 ) {
 }

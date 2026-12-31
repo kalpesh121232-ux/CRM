@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { StatusState } from '../components/StatusState';
-import type { DashboardData } from '../types';
+import './DashboardPage.css';
+import type { AttendanceWorkMode, DashboardData } from '../types';
 
 function duration(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
@@ -55,6 +56,7 @@ export function DashboardPage() {
   const [now, setNow] = useState(() => Date.now());
   const [actionPending, setActionPending] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [workMode, setWorkMode] = useState<AttendanceWorkMode>('WFO');
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -98,7 +100,7 @@ export function DashboardPage() {
     try {
       const updatedAttendance = attendance.checkedIn
         ? await api.checkOut(token)
-        : await api.checkIn(token);
+        : await api.checkIn(token, workMode);
       setNow(Date.now());
       setData((current) => current ? { ...current, attendance: updatedAttendance } : current);
     } catch (cause) {
@@ -124,6 +126,14 @@ export function DashboardPage() {
           <p className="hero-eyebrow">Attendance tracker · LIVE</p>
           <strong>{duration(liveSeconds)}</strong>
           <p>{attendance.checkedIn ? 'Open session' : 'No open session'} · {hours(attendance.regularSecondsThisWeek)} regular this week</p>
+          {attendance.checkedIn
+            ? <p>Work mode: {attendance.workMode ?? 'WFO'}</p>
+            : <label className="attendance-work-mode">Work mode
+              <select value={workMode} onChange={(event) => setWorkMode(event.target.value === 'WFH' ? 'WFH' : 'WFO')} disabled={actionPending}>
+                <option value="WFO">WFO · Office</option>
+                <option value="WFH">WFH · Home</option>
+              </select>
+            </label>}
           <button type="button" className={`button ${attendance.checkedIn ? 'button-danger' : 'button-success'}`} onClick={() => void toggleAttendance()} disabled={actionPending}>
             {actionPending ? 'Saving…' : attendance.checkedIn ? 'Check out' : 'Check in'}
           </button>
@@ -159,11 +169,12 @@ export function DashboardPage() {
           <PanelHeading title="Team status" subtitle="Live team records are served by your CRM backend." />
           {!canSeeTeam || data.team.length === 0 ? <p className="muted">No team attendance records are available for this date.</p> : (
             <div className="table-scroll"><table className="data-table">
-              <thead><tr><th>Employee</th><th>Role</th><th>Status</th><th>Check-in</th></tr></thead>
+              <thead><tr><th>Employee</th><th>Role</th><th>Status</th><th>Work mode</th><th>Check-in</th></tr></thead>
               <tbody>{data.team.map((member) => <tr key={member.userId}>
                 <td><strong>{member.displayName}</strong><small>{member.employeeId}</small></td>
                 <td>{member.role.replace('_', ' ')}</td>
                 <td><span className={`status-pill status-${member.status.toLowerCase()}`}>{member.status || '—'}</span></td>
+                <td>{member.workMode ?? '—'}</td>
                 <td>{member.startedAt ? new Intl.DateTimeFormat([], { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }).format(new Date(member.startedAt)) : '—'}</td>
               </tr>)}</tbody>
             </table></div>

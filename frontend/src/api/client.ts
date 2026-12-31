@@ -1,4 +1,4 @@
-import type { AttendanceHistory, AttendancePolicy, AttendanceReview, AttendanceSummary, AttendanceTeamMember, AuthResponse, CalendarDay, ChatMessage, CollectionLink, CollectionSubmission, ComplaintRecord, ConversationSummary, CreatedCollectionLink, DailyReport, DashboardData, DirectoryUser, FeedRecord, FinanceAccount, FinanceSummary, FinanceTransaction, HiringCandidate, HrFile, LeaveBalance, LeavePolicy, LeaveRequestRecord, LeaveStatus, LeaveType, NotificationItem, OnboardingRecord, PerformanceRecord, ProjectFile, ProjectRecord, PublicCollectionForm, SetupPayload, TaskComment, TaskRecord, UnreadCounts, UserCreatePayload, UserProfile, UserUpdatePayload } from '../types';
+import type { AttendanceHistory, AttendancePolicy, AttendanceReview, AttendanceSummary, AttendanceTeamMember, AttendanceWorkMode, AuthResponse, CalendarDay, ChatMessage, CollectionLink, CollectionSubmission, ComplaintRecord, ConversationSummary, CreatedCollectionLink, DailyReport, DashboardData, DirectoryUser, FeedRecord, FinanceAccount, FinanceSummary, FinanceTransaction, HiringCandidate, HrFile, LeaveBalance, LeavePolicy, LeaveRequestRecord, LeaveStatus, LeaveType, NotificationItem, OnboardingRecord, PerformanceRecord, ProjectFile, ProjectRecord, PublicCollectionForm, SetupPayload, TaskComment, TaskRecord, UnreadCounts, UserCreatePayload, UserProfile, UserUpdatePayload } from '../types';
 import { retryUnauthorized } from './retry';
 
 export type ApiError = Error & { status?: number };
@@ -92,7 +92,8 @@ export const api = {
     request<UserProfile>(`/users/${encodeURIComponent(userId)}`, token, { method: 'PUT', body: JSON.stringify(payload) }),
   resetUserPassword: (token: string, userId: string) =>
     request<{ temporaryPassword: string }>(`/users/${encodeURIComponent(userId)}/reset-password`, token, { method: 'POST' }),
-  checkIn: (token: string) => request<AttendanceSummary>('/attendance/check-in', token, { method: 'POST' }),
+  checkIn: (token: string, workMode: AttendanceWorkMode = 'WFO') =>
+    request<AttendanceSummary>('/attendance/check-in', token, { method: 'POST', body: JSON.stringify({ workMode }) }),
   checkOut: (token: string) => request<AttendanceSummary>('/attendance/check-out', token, { method: 'POST' }),
   attendanceHistory: (token: string, from: string, to: string) =>
     request<AttendanceHistory[]>(`/attendance/history?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, token),

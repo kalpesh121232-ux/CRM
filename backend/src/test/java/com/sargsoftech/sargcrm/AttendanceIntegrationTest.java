@@ -2,6 +2,7 @@ package com.sargsoftech.sargcrm;
 
 import com.sargsoftech.sargcrm.dto.AttendanceCorrectionRequest;
 import com.sargsoftech.sargcrm.entity.AttendanceType;
+import com.sargsoftech.sargcrm.entity.AttendanceWorkMode;
 import com.sargsoftech.sargcrm.entity.CalendarDayType;
 import com.sargsoftech.sargcrm.entity.UserAccount;
 import com.sargsoftech.sargcrm.entity.UserRole;
@@ -204,6 +205,31 @@ class AttendanceIntegrationTest {
         assertThatThrownBy(() -> sessions.saveAndFlush(com.sargsoftech.sargcrm.entity.AttendanceSession.start(
                 employee, MONDAY_0930, AttendanceType.REGULAR, null
         ))).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void workModePersistsAcrossHistoryTeamViewAndAutomaticSessionSplit() {
+        clock.setInstant(MONDAY_0929);
+        attendance.checkIn(principal, AttendanceWorkMode.WFH);
+
+        assertThat(attendance.summary(principal).workMode()).isEqualTo(AttendanceWorkMode.WFH);
+        assertThat(sessions.findByUser_IdAndCheckedOutAtIsNull(employee.getId()).orElseThrow().getWorkMode())
+                .isEqualTo(AttendanceWorkMode.WFH);
+
+        clock.setInstant(MONDAY_0930);
+        assertThat(attendance.splitOvertimeAtWorkingDayStart()).isEqualTo(1);
+
+        var history = attendance.history(
+                principal,
+                java.time.LocalDate.parse("2025-01-06"),
+                java.time.LocalDate.parse("2025-01-06")
+        );
+        assertThat(history).hasSize(2).allSatisfy(session ->
+                assertThat(session.workMode()).isEqualTo(AttendanceWorkMode.WFH));
+        assertThat(attendance.team(java.time.LocalDate.parse("2025-01-06")))
+                .filteredOn(member -> member.userId().equals(employee.getId()))
+                .singleElement()
+                .satisfies(member -> assertThat(member.workMode()).isEqualTo(AttendanceWorkMode.WFH));
     }
 
     @Test

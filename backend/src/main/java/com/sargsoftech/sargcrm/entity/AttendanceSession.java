@@ -39,6 +39,10 @@ public class AttendanceSession {
     private AttendanceType sessionType;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "work_mode", length = 3, nullable = false)
+    private AttendanceWorkMode workMode;
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "close_reason", length = 24)
     private AttendanceCloseReason closeReason;
 
@@ -64,12 +68,23 @@ public class AttendanceSession {
     }
 
     public static AttendanceSession start(UserAccount user, Instant at, AttendanceType type, String segmentGroupId) {
+        return start(user, at, type, segmentGroupId, AttendanceWorkMode.WFO);
+    }
+
+    public static AttendanceSession start(
+            UserAccount user,
+            Instant at,
+            AttendanceType type,
+            String segmentGroupId,
+            AttendanceWorkMode workMode
+    ) {
         AttendanceSession session = new AttendanceSession();
         session.id = UUID.randomUUID().toString();
         session.user = user;
         session.startedAt = at;
         session.sessionType = type;
         session.segmentGroupId = segmentGroupId == null ? UUID.randomUUID().toString() : segmentGroupId;
+        session.workMode = workMode;
         return session;
     }
 
@@ -97,6 +112,7 @@ public class AttendanceSession {
     public Instant getStartedAt() { return startedAt; }
     public Instant getCheckedOutAt() { return checkedOutAt; }
     public AttendanceType getSessionType() { return sessionType; }
+    public AttendanceWorkMode getWorkMode() { return workMode; }
     public AttendanceCloseReason getCloseReason() { return closeReason; }
     public boolean isOvertimeReviewRequired() { return overtimeReviewRequired; }
     public String getSegmentGroupId() { return segmentGroupId; }
