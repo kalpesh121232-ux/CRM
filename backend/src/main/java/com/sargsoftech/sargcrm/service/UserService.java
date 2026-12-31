@@ -5,6 +5,7 @@ import com.sargsoftech.sargcrm.dto.UserCreateRequest;
 import com.sargsoftech.sargcrm.dto.UserResponse;
 import com.sargsoftech.sargcrm.dto.UserUpdateRequest;
 import com.sargsoftech.sargcrm.entity.UserAccount;
+import com.sargsoftech.sargcrm.entity.UserRole;
 import com.sargsoftech.sargcrm.exception.ApiException;
 import com.sargsoftech.sargcrm.repository.RefreshTokenRepository;
 import com.sargsoftech.sargcrm.repository.UserAccountRepository;
@@ -80,6 +81,12 @@ public class UserService {
     @Transactional
     public UserResponse update(String userId, UserUpdateRequest request, UserPrincipal actor) {
         UserAccount user = find(userId);
+        if (UserRole.valueOf(actor.role()) == UserRole.HR
+                && (user.getRole() != UserRole.EMPLOYEE
+                || request.role() != UserRole.EMPLOYEE
+                || request.active() != user.isActive())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "HR may only edit employee details");
+        }
         boolean revokeSessions = user.getRole() != request.role() || (user.isActive() && !request.active());
         user.updateProfile(
                 request.employeeId().trim(),

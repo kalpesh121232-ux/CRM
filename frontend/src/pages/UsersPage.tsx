@@ -165,6 +165,7 @@ export function UsersPage() {
             {users.map((record) => {
               const edit = edits[record.id];
               const isAdmin = currentUser?.role === 'ADMIN';
+              const isHrEmployee = currentUser?.role === 'HR' && record.role === 'EMPLOYEE';
               return (
                 <article className="user-row" key={record.id}>
                   <div className="user-row-identity">
@@ -177,6 +178,14 @@ export function UsersPage() {
                       <label className="active-toggle"><input type="checkbox" checked={edit.active} onChange={(event) => setEdits((state) => ({ ...state, [record.id]: { ...edit, active: event.target.checked } }))} /> Active</label>
                       <button type="button" className="button button-secondary" disabled={saving} onClick={() => void saveUser(record.id)}>Save</button>
                       <button type="button" className="button button-secondary" disabled={saving} onClick={() => void resetPassword(record)}>Reset password</button>
+                    </div>
+                  ) : isHrEmployee && edit ? (
+                    <div className="user-row-controls">
+                      <label>Employee ID<input value={edit.employeeId} onChange={(event) => setEdits((state) => ({ ...state, [record.id]: { ...edit, employeeId: event.target.value } }))} /></label>
+                      <label>Name<input value={edit.displayName} onChange={(event) => setEdits((state) => ({ ...state, [record.id]: { ...edit, displayName: event.target.value } }))} /></label>
+                      <label>Email<input type="email" value={edit.email} onChange={(event) => setEdits((state) => ({ ...state, [record.id]: { ...edit, email: event.target.value } }))} /></label>
+                      <label>Username<input value={edit.username} onChange={(event) => setEdits((state) => ({ ...state, [record.id]: { ...edit, username: event.target.value } }))} /></label>
+                      <button type="button" className="button button-secondary" disabled={saving} onClick={() => void saveUser(record.id)}>Save details</button>
                     </div>
                   ) : <span className={`role-badge${record.active ? '' : ' inactive'}`}>{record.role.replace(/_/g, ' ')} · {record.active ? 'Active' : 'Inactive'}</span>}
                 </article>

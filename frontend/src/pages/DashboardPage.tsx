@@ -99,6 +99,7 @@ export function DashboardPage() {
       const updatedAttendance = attendance.checkedIn
         ? await api.checkOut(token)
         : await api.checkIn(token);
+      setNow(Date.now());
       setData((current) => current ? { ...current, attendance: updatedAttendance } : current);
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : 'Attendance could not be updated');

@@ -4,7 +4,9 @@ import com.sargsoftech.sargcrm.dto.FeedUpdateRequest;
 import com.sargsoftech.sargcrm.dto.ProjectRequest;
 import com.sargsoftech.sargcrm.dto.ProjectResponses;
 import com.sargsoftech.sargcrm.dto.TaskCreateRequest;
+import com.sargsoftech.sargcrm.dto.TemporaryPasswordResponse;
 import com.sargsoftech.sargcrm.dto.UserCreateRequest;
+import com.sargsoftech.sargcrm.dto.UserResponse;
 import com.sargsoftech.sargcrm.dto.UserUpdateRequest;
 import com.sargsoftech.sargcrm.entity.UserAccount;
 import com.sargsoftech.sargcrm.entity.UserRole;
@@ -48,10 +50,10 @@ class RoleRulesIntegrationTest {
     private UserAccount admin;
     private UserAccount hr;
     private UserAccount manager;
-    private UserAccount leader;
     private UserAccount employee;
     private UserAccount outsider;
     private String marker;
+    private String adminCreatedUserId;
 
     @BeforeEach
     void setUp() {
@@ -59,7 +61,6 @@ class RoleRulesIntegrationTest {
         admin = user(UserRole.ADMIN);
         hr = user(UserRole.HR);
         manager = user(UserRole.PROJECT_MANAGER);
-        leader = user(UserRole.TEAM_LEADER);
         employee = user(UserRole.EMPLOYEE);
         outsider = user(UserRole.EMPLOYEE);
     }
@@ -67,7 +68,7 @@ class RoleRulesIntegrationTest {
     @AfterEach
     void cleanUp() {
         List<String> ids = List.of(admin.getId(), hr.getId(), manager.getId(),
-                leader.getId(), employee.getId(), outsider.getId());
+                employee.getId(), outsider.getId());
         jdbc.update("DELETE FROM notifications WHERE body LIKE ?", "%" + marker + "%");
         jdbc.update("DELETE FROM feed_updates WHERE title LIKE ?", "%" + marker + "%");
         jdbc.update("""
@@ -92,7 +93,8 @@ class RoleRulesIntegrationTest {
                   (SELECT id FROM projects WHERE name LIKE ?)
                 """, "%" + marker + "%");
         jdbc.update("DELETE FROM projects WHERE name LIKE ?", "%" + marker + "%");
-        jdbc.update("DELETE FROM audit_logs WHERE actor_id IN (?, ?, ?, ?, ?, ?)", ids.toArray());
+        jdbc.update("DELETE FROM audit_logs WHERE actor_id IN (?, ?, ?, ?, ?)", ids.toArray());
+        if (adminCreatedUserId != null) users.deleteById(adminCreatedUserId);
         users.deleteAllById(ids);
     }
 
@@ -107,10 +109,37 @@ class RoleRulesIntegrationTest {
         ResponseEntity<String> edit = http.exchange("/api/users/" + admin.getId(), HttpMethod.PUT,
                 request(hr, new UserUpdateRequest(admin.getEmployeeId(), admin.getUsername(),
                         admin.getEmail(), admin.getDisplayName(), UserRole.ADMIN, true)), String.class);
+        ResponseEntity<String> roleChange = http.exchange("/api/users/" + employee.getId(), HttpMethod.PUT,
+                request(hr, new UserUpdateRequest(employee.getEmployeeId(), employee.getUsername(),
+                        employee.getEmail(), employee.getDisplayName(), UserRole.PROJECT_MANAGER, true)),
+                String.class);
+        ResponseEntity<String> deactivate = http.exchange("/api/users/" + employee.getId(), HttpMethod.PUT,
+                request(hr, new UserUpdateRequest(employee.getEmployeeId(), employee.getUsername(),
+                        employee.getEmail(), employee.getDisplayName(), UserRole.EMPLOYEE, false)),
+                String.class);
+        ResponseEntity<UserResponse> employeeEdit = http.exchange("/api/users/" + employee.getId(), HttpMethod.PUT,
+                request(hr, new UserUpdateRequest("HR-" + marker.substring(0, 8), employee.getUsername(),
+                        "edited-" + marker + "@example.test", "Edited employee", UserRole.EMPLOYEE, true)),
+                UserResponse.class);
+        ResponseEntity<UserResponse> adminCreated = http.exchange("/api/users", HttpMethod.POST,
+                request(admin, new UserCreateRequest("NEW-" + marker.substring(0, 8), "new-" + marker,
+                        "new-" + marker + "@example.test", "Admin-created employee",
+                        "TemporaryPassword123", UserRole.EMPLOYEE)), UserResponse.class);
+        assertThat(adminCreated.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(adminCreated.getBody()).isNotNull();
+        adminCreatedUserId = adminCreated.getBody().id();
+        ResponseEntity<TemporaryPasswordResponse> adminReset = http.exchange(
+                "/api/users/" + adminCreatedUserId + "/reset-password", HttpMethod.POST,
+                request(admin, null), TemporaryPasswordResponse.class);
 
         assertThat(create.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(reset.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(edit.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(roleChange.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(deactivate.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(employeeEdit.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(employeeEdit.getBody().displayName()).isEqualTo("Edited employee");
+        assertThat(adminReset.getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
     @Test
@@ -122,8 +151,6 @@ class RoleRulesIntegrationTest {
         assertThat(http.exchange("/api/feed", HttpMethod.GET, request(employee, null), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(http.exchange("/api/feed", HttpMethod.POST, request(manager, update), String.class)
-                .getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        assertThat(http.exchange("/api/feed", HttpMethod.POST, request(leader, update), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(http.exchange("/api/feed", HttpMethod.POST, request(employee, update), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);

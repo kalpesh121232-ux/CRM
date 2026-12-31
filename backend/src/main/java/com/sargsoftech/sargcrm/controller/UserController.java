@@ -46,7 +46,7 @@ public class UserController {
     }
 
     @PutMapping("/{userId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR')")
     public UserResponse update(
             @PathVariable String userId,
             @Valid @RequestBody UserUpdateRequest request,

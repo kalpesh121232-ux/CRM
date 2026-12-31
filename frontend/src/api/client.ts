@@ -1,4 +1,5 @@
 import type { AttendanceHistory, AttendancePolicy, AttendanceReview, AttendanceSummary, AttendanceTeamMember, AuthResponse, CalendarDay, ChatMessage, CollectionLink, CollectionSubmission, ComplaintRecord, ConversationSummary, CreatedCollectionLink, DailyReport, DashboardData, DirectoryUser, FeedRecord, FinanceAccount, FinanceSummary, FinanceTransaction, HiringCandidate, HrFile, LeaveBalance, LeavePolicy, LeaveRequestRecord, LeaveStatus, LeaveType, NotificationItem, OnboardingRecord, PerformanceRecord, ProjectFile, ProjectRecord, PublicCollectionForm, SetupPayload, TaskComment, TaskRecord, UnreadCounts, UserCreatePayload, UserProfile, UserUpdatePayload } from '../types';
+import { retryUnauthorized } from './retry';
 
 export type ApiError = Error & { status?: number };
 
@@ -9,20 +10,14 @@ let refreshInFlight: Promise<AuthResponse> | null = null;
 
 async function request<T>(path: string, token?: string, init: RequestInit = {}): Promise<T> {
   const response = await send(path, token, init);
-  if (response.status === 401 && token) {
-    try {
-      const refreshed = await refreshSession();
-      const retry = await send(path, refreshed.accessToken, init);
-      if (retry.status === 401) window.dispatchEvent(new Event('sargcrm:session-expired'));
-      return parseResponse<T>(retry);
-    } catch (cause) {
-      if (cause instanceof Error && (cause as ApiError).status === 401) {
-        window.dispatchEvent(new Event('sargcrm:session-expired'));
-      }
-      throw cause;
-    }
-  }
-  return parseResponse<T>(response);
+  const authenticatedResponse = await retryUnauthorized(
+    response,
+    Boolean(token),
+    (refreshedToken) => send(path, refreshedToken, init),
+    refreshSession,
+    () => window.dispatchEvent(new Event('sargcrm:session-expired')),
+  );
+  return parseResponse<T>(authenticatedResponse);
 }
 
 async function send(path: string, token: string | undefined, init: RequestInit): Promise<Response> {
@@ -330,19 +325,14 @@ function uploadHrFile(path: string, token: string, file: File): Promise<HrFile> 
 
 async function download(path: string, token: string, accept = 'application/octet-stream'): Promise<Blob> {
   const init: RequestInit = { headers: { Accept: accept } };
-  let response = await send(path, token, init);
-  if (response.status === 401) {
-    try {
-      const refreshed = await refreshSession();
-      response = await send(path, refreshed.accessToken, init);
-      if (response.status === 401) window.dispatchEvent(new Event('sargcrm:session-expired'));
-    } catch (cause) {
-      if (cause instanceof Error && (cause as ApiError).status === 401) {
-        window.dispatchEvent(new Event('sargcrm:session-expired'));
-      }
-      throw cause;
-    }
-  }
-  if (!response.ok) throw await responseError(response);
-  return response.blob();
+  const response = await send(path, token, init);
+  const authenticatedResponse = await retryUnauthorized(
+    response,
+    true,
+    (refreshedToken) => send(path, refreshedToken, init),
+    refreshSession,
+    () => window.dispatchEvent(new Event('sargcrm:session-expired')),
+  );
+  if (!authenticatedResponse.ok) throw await responseError(authenticatedResponse);
+  return authenticatedResponse.blob();
 }
