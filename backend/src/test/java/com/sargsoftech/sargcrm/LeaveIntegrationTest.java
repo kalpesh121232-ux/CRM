@@ -361,7 +361,10 @@ class LeaveIntegrationTest {
                     assertThat(member.startedAt()).isNull();
                 });
         var workforce = dashboard.view(hrPrincipal).workforce();
-        assertThat(workforce.absent()).isEqualTo(workforce.total() - workforce.present());
+        assertThat(workforce.absent()).isEqualTo(attendance.team(java.time.LocalDate.parse("2025-01-06"))
+                .stream()
+                .filter(member -> member.status().equals("Absent"))
+                .count());
     }
 
     private UserAccount createUser(UserRole role) {

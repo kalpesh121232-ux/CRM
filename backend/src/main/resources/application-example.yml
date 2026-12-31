@@ -18,3 +18,7 @@ app:
   auth:
     refresh-token-days: ${REFRESH_TOKEN_DAYS}
     refresh-cookie-secure: ${REFRESH_COOKIE_SECURE}
+    login-attempt-limit: ${LOGIN_ATTEMPT_LIMIT:10}
+    login-source-ip-attempt-limit: ${LOGIN_SOURCE_IP_ATTEMPT_LIMIT:100}
+    login-window-minutes: ${LOGIN_WINDOW_MINUTES:15}
+    trusted-proxies: ${TRUSTED_PROXIES:}

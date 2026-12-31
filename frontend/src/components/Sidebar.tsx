@@ -51,7 +51,7 @@ export function Sidebar({ role, collapsed, mobileOpen, onToggle, onClose }: Side
           <button type="button" className="sidebar-toggle" onClick={onToggle} aria-label="Toggle sidebar">
             {collapsed ? '»' : '«'}
           </button>
-          <button type="button" className="sidebar-close" onClick={onClose} aria-label="Close menu">
+          <button type="button" className="sidebar-close" onClick={onClose} aria-label="Close menu" aria-expanded={mobileOpen}>
             <X size={17} />
           </button>
         </div>
