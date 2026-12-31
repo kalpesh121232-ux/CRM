@@ -74,16 +74,22 @@
 - **Tested:** backend `RoleRulesIntegrationTest`, `CommunicationIntegrationTest`, `ProjectIntegrationTest`, and `LeaveIntegrationTest` passed (19 tests) on isolated MySQL schema `sargcrm_test`; frontend retry tests passed (4 cases), and typecheck, lint, and production build passed. Lint reports the existing AuthContext Fast Refresh warning. The running app's backend health was UP and its login screen rendered in the browser.
 - **Permissions verified:** Admin create/reset, HR employee-detail editing without role/status changes, HR denial for Admin edits, feed read/write roles, and PM task scope without a team leader passed API integration checks. Team Leader was not included in these role checks.
 - **Database safety incident:** Earlier integration runs used the configured application database. Authentication test setup deleted rows from audit, login, refresh-token, password-reset, employee-profile, and conversation-membership tables before failing on an existing leave-balance foreign key. Leave test setup also clears leave attachments, requests, and balances globally. Conversation memberships were reconstructed; the other deleted application rows cannot be confirmed or restored without a backup. Do not run destructive integration tests against the application schema; subsequent tests use `sargcrm_test`.
-- **Remaining:** Batch 4/P1 will add the extended HR-managed employee profile details and private documents. No Team Leader testing is claimed.
+- **Role scope note:** No Team Leader testing was done.
 
 ### Batch 2 — U1–U8, M1–M5: Done
 
 - **Implemented:** messaging supports colleague search, sender role/name/avatar, Kolkata-localized dates, and emoji insertion; leave submissions notify active approvers. The floating Messages control supports remembered drag positioning, and the shared shell/status styling adds sticky-header spacing, compact loading, and messaging layout improvements.
 - **Tested:** `CommunicationIntegrationTest` and `LeaveIntegrationTest` passed (13 tests) against isolated `sargcrm_test`; authenticated-request retry tests passed (4 cases); frontend typecheck, lint, and production build passed. Lint retains the existing AuthContext Fast Refresh warning. `git diff --check` passed; the running backend health endpoint returned UP and the frontend returned HTTP 200.
-- **Remaining:** Batches 4–5 and final acceptance checks. Team Leader is not included in role testing.
+- **Remaining:** Batch 5 and final acceptance checks. Team Leader is not included in role testing.
 
 ### Batch 3 — D1–D9: Done
 
 - **Implemented:** added a WFO/WFH choice to check-in and persisted it for each attendance session using new Flyway migration V14; pre-existing sessions migrate to WFO. The selected mode survives automatic overtime-to-regular splits and is included in personal history, current-session summaries, overtime reviews, Admin/HR attendance views, and CSV exports. Existing Admin/HR team-view restrictions remain enforced.
 - **Tested:** `AttendanceIntegrationTest` passed (8 tests), including WFH persistence through history, team view, and an automatic split; the focused attendance authorization/API test passed for Employee, HR, Admin, and Project Manager, confirming each can see their own mode while only Admin/HR can access team attendance. Frontend typecheck, lint, production build, authenticated retry tests (4 cases), and `git diff --check` passed. Lint retains the existing AuthContext Fast Refresh warning. The running backend health endpoint returned UP and the frontend returned HTTP 200.
-- **Remaining:** Batches 4–5 and final acceptance checks; Team Leader is not included in role testing.
+- **Remaining:** Batch 5 and final acceptance checks; Team Leader is not included in role testing.
+
+### Batch 4 — P1–P7: Done
+
+- **Implemented:** employees can view/update their own phone and date of birth; Admin/HR can manage department, designation, and joining date, with HR limited to Employee profiles. Added private profile document upload/list/download, role-scoped access, audited profile changes/uploads, and a Users-page link to profile management. Added Flyway V15; no existing migration was edited.
+- **Tested:** `EmployeeProfileIntegrationTest` passed (2 tests), covering self-edit restrictions, HR-managed fields, profile privacy, and private document upload/download for the owner and HR while denying another employee. V15 applied successfully to isolated `sargcrm_test`. Frontend typecheck, lint, and production build passed; lint retains the existing AuthContext Fast Refresh warning. `git diff --check` passed.
+- **Remaining:** Batch 5 and final acceptance checks; Team Leader is not included in role testing.

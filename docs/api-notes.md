@@ -14,23 +14,29 @@ The Spring Boot API runs on port 8080. Actuator health is exposed at `/actuator/
 | POST | `/api/auth/password` | Authenticated; invalidates all existing sessions |
 | GET | `/api/users?search=...` | Admin or HR |
 | POST | `/api/users` | Admin only; created account must change its temporary password |
-| PUT | `/api/users/{id}` | Admin only; role changes and deactivation revoke sessions |
+| PUT | `/api/users/{id}` | Admin; HR may edit Employee accounts without changing role or status |
 | POST | `/api/users/{id}/reset-password` | Admin only; returns a one-time temporary password |
+| GET | `/api/profiles/{userId}` | Own profile; Admin may view any profile; HR may view Employees |
+| PUT | `/api/profiles/{userId}/contact` | Own phone and date of birth |
+| PUT | `/api/profiles/{userId}` | Admin; HR may update Employee profile details |
+| GET/POST | `/api/profiles/{userId}/files` | Own documents; Admin may manage any profile's files; HR may manage Employee files |
+| GET | `/api/profiles/files/{fileId}` | File owner, Admin, or HR for Employee documents; private, non-cacheable download |
 
 Access tokens are short-lived JWTs sent as Bearer tokens. Refresh tokens are random, stored only as SHA-256 hashes, rotated on refresh, and delivered in an HttpOnly SameSite=Lax cookie. Authentication errors do not disclose whether a username exists. Login attempts are throttled per identifier and IP address. API role checks are enforced on the server; frontend route guards are only a navigation aid.
+Profile documents are limited to 5 MB, signature-checked, and stored outside the web root under random names. Users may edit their own phone and date of birth; HR/Admin manage department, designation, and joining date, with HR limited to Employee profiles.
 
 ## Attendance, calendar, and dashboard
 
 | Method | Route | Access |
 |---|---|---|
 | GET | `/api/dashboard` | Authenticated; team counts are included for Admin and HR |
-| POST | `/api/attendance/check-in` | Authenticated; repeated check-in does not open a second session |
+| POST | `/api/attendance/check-in` | Authenticated; accepts `{"workMode":"WFO"}` or `{"workMode":"WFH"}`; omitted body defaults to WFO for compatibility |
 | POST | `/api/attendance/check-out` | Authenticated; regular sessions close at the scheduled work end |
 | GET | `/api/attendance/summary` | Authenticated; current week starts Monday |
 | GET | `/api/attendance/summary?weekOf=YYYY-MM-DD` | Own weekly summary for the Monday-based week containing the requested date |
 | GET | `/api/attendance/history?from=YYYY-MM-DD&to=YYYY-MM-DD` | Own records; range is limited to one year |
 | GET | `/api/attendance/team?date=YYYY-MM-DD` | Admin or HR |
-| GET | `/api/attendance/team/export?date=YYYY-MM-DD` | Admin or HR; CSV uses Asia/Kolkata check-in times |
+| GET | `/api/attendance/team/export?date=YYYY-MM-DD` | Admin or HR; CSV includes work mode and Asia/Kolkata check-in times |
 | GET | `/api/attendance/reviews` | Admin or HR |
 | PUT | `/api/attendance/{sessionId}/correction` | Admin or HR; requires corrected checkout time and reason |
 | GET | `/api/attendance/policy` | Admin or HR |
@@ -40,6 +46,7 @@ Access tokens are short-lived JWTs sent as Bearer tokens. Refresh tokens are ran
 | DELETE | `/api/calendar/{date}` | Admin or HR; removes a date override |
 
 Attendance instants are stored in UTC and evaluated in `Asia/Kolkata`. Default work hours are Monday–Friday, 09:30–18:30, with a 45-hour Monday-starting week. Saturdays are off unless explicitly marked as working; Sundays and holidays are overtime days. Scheduled attendance maintenance checks boundaries every minute using the current policy and also recovers missed boundaries at startup. Regular time ends at the scheduled work-end instant, irrespective of when the job runs. Overtime sessions split into regular attendance at the next working-day start; overtime exceeding the configured review window is excluded from totals until corrected by Admin/HR, with the correction reason retained in the database and audit log.
+The WFO/WFH choice is stored per session and retained when an overnight overtime session splits into a regular session. Users see their own mode; only Admin/HR can view the team mode.
 
 ## Leave
 

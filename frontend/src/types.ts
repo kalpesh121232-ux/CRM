@@ -13,6 +13,32 @@ export interface UserProfile {
   forcePasswordChange?: boolean;
 }
 
+export interface EmployeeProfile {
+  userId: string;
+  employeeId: string;
+  displayName: string;
+  username: string;
+  email: string;
+  role: Role;
+  active: boolean;
+  phone: string | null;
+  department: string | null;
+  designation: string | null;
+  joiningDate: string | null;
+  dateOfBirth: string | null;
+}
+
+export interface EmployeeProfileContactPayload {
+  phone: string | null;
+  dateOfBirth: string | null;
+}
+
+export interface EmployeeProfileUpdatePayload extends EmployeeProfileContactPayload {
+  department: string | null;
+  designation: string | null;
+  joiningDate: string | null;
+}
+
 export interface AuthResponse {
   accessToken: string;
   user: UserProfile;

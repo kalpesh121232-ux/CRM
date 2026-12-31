@@ -1,4 +1,4 @@
-import type { AttendanceHistory, AttendancePolicy, AttendanceReview, AttendanceSummary, AttendanceTeamMember, AttendanceWorkMode, AuthResponse, CalendarDay, ChatMessage, CollectionLink, CollectionSubmission, ComplaintRecord, ConversationSummary, CreatedCollectionLink, DailyReport, DashboardData, DirectoryUser, FeedRecord, FinanceAccount, FinanceSummary, FinanceTransaction, HiringCandidate, HrFile, LeaveBalance, LeavePolicy, LeaveRequestRecord, LeaveStatus, LeaveType, NotificationItem, OnboardingRecord, PerformanceRecord, ProjectFile, ProjectRecord, PublicCollectionForm, SetupPayload, TaskComment, TaskRecord, UnreadCounts, UserCreatePayload, UserProfile, UserUpdatePayload } from '../types';
+import type { AttendanceHistory, AttendancePolicy, AttendanceReview, AttendanceSummary, AttendanceTeamMember, AttendanceWorkMode, AuthResponse, CalendarDay, ChatMessage, CollectionLink, CollectionSubmission, ComplaintRecord, ConversationSummary, CreatedCollectionLink, DailyReport, DashboardData, DirectoryUser, EmployeeProfile, EmployeeProfileContactPayload, EmployeeProfileUpdatePayload, FeedRecord, FinanceAccount, FinanceSummary, FinanceTransaction, HiringCandidate, HrFile, LeaveBalance, LeavePolicy, LeaveRequestRecord, LeaveStatus, LeaveType, NotificationItem, OnboardingRecord, PerformanceRecord, ProjectFile, ProjectRecord, PublicCollectionForm, SetupPayload, TaskComment, TaskRecord, UnreadCounts, UserCreatePayload, UserProfile, UserUpdatePayload } from '../types';
 import { retryUnauthorized } from './retry';
 
 export type ApiError = Error & { status?: number };
@@ -90,6 +90,18 @@ export const api = {
     request<UserProfile>('/users', token, { method: 'POST', body: JSON.stringify(payload) }),
   updateUser: (token: string, userId: string, payload: UserUpdatePayload) =>
     request<UserProfile>(`/users/${encodeURIComponent(userId)}`, token, { method: 'PUT', body: JSON.stringify(payload) }),
+  employeeProfile: (token: string, userId: string) =>
+    request<EmployeeProfile>(`/profiles/${encodeURIComponent(userId)}`, token),
+  updateEmployeeProfileContact: (token: string, userId: string, payload: EmployeeProfileContactPayload) =>
+    request<EmployeeProfile>(`/profiles/${encodeURIComponent(userId)}/contact`, token, { method: 'PUT', body: JSON.stringify(payload) }),
+  updateEmployeeProfile: (token: string, userId: string, payload: EmployeeProfileUpdatePayload) =>
+    request<EmployeeProfile>(`/profiles/${encodeURIComponent(userId)}`, token, { method: 'PUT', body: JSON.stringify(payload) }),
+  employeeProfileFiles: (token: string, userId: string) =>
+    request<HrFile[]>(`/profiles/${encodeURIComponent(userId)}/files`, token),
+  uploadEmployeeProfileFile: (token: string, userId: string, file: File) =>
+    uploadHrFile(`/profiles/${encodeURIComponent(userId)}/files`, token, file),
+  employeeProfileFile: (token: string, fileId: string) =>
+    download(`/profiles/files/${encodeURIComponent(fileId)}`, token),
   resetUserPassword: (token: string, userId: string) =>
     request<{ temporaryPassword: string }>(`/users/${encodeURIComponent(userId)}/reset-password`, token, { method: 'POST' }),
   checkIn: (token: string, workMode: AttendanceWorkMode = 'WFO') =>

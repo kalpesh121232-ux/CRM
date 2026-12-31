@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { StatusState } from '../components/StatusState';
@@ -188,6 +189,10 @@ export function UsersPage() {
                       <button type="button" className="button button-secondary" disabled={saving} onClick={() => void saveUser(record.id)}>Save details</button>
                     </div>
                   ) : <span className={`role-badge${record.active ? '' : ' inactive'}`}>{record.role.replace(/_/g, ' ')} · {record.active ? 'Active' : 'Inactive'}</span>}
+                  {(isAdmin || isHrEmployee) && <Link
+                    className="button button-secondary"
+                    to={`/profile?userId=${encodeURIComponent(record.id)}`}
+                  >Profile</Link>}
                 </article>
               );
             })}
