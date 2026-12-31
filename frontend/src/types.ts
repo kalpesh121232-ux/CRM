@@ -397,6 +397,7 @@ export interface CollectionLink {
   id: string;
   title: string;
   category: 'BUSINESS' | 'GP' | 'OTHER';
+  executiveName: string;
   expiresAt: string;
   usedAt: string | null;
   revokedAt: string | null;
@@ -408,6 +409,7 @@ export interface CreatedCollectionLink {
   id: string;
   title: string;
   category: CollectionLink['category'];
+  executiveName: string;
   token: string;
   expiresAt: string;
 }
@@ -415,6 +417,7 @@ export interface CreatedCollectionLink {
 export interface PublicCollectionForm {
   title: string;
   category: CollectionLink['category'];
+  executiveName: string;
   expiresAt: string;
 }
 
@@ -432,6 +435,8 @@ export interface CollectionSubmission {
   budget: string;
   timeline: string;
   details: string;
+  filledBy: string;
+  extraFields: Record<string, string>;
   submittedAt: string;
   file: { id: string; originalFilename: string; contentType: string; fileSize: number } | null;
 }

@@ -59,18 +59,22 @@ class FinanceCollectionIntegrationTest {
     private UserAccount admin;
     private UserAccount hr;
     private UserAccount employee;
+    private UserAccount projectManager;
     private UserPrincipal adminPrincipal;
     private UserPrincipal hrPrincipal;
     private UserPrincipal employeePrincipal;
+    private UserPrincipal projectManagerPrincipal;
 
     @BeforeEach
     void setUp() {
         admin = createUser(UserRole.ADMIN);
         hr = createUser(UserRole.HR);
         employee = createUser(UserRole.EMPLOYEE);
+        projectManager = createUser(UserRole.PROJECT_MANAGER);
         adminPrincipal = UserPrincipal.from(admin);
         hrPrincipal = UserPrincipal.from(hr);
         employeePrincipal = UserPrincipal.from(employee);
+        projectManagerPrincipal = UserPrincipal.from(projectManager);
     }
 
     @AfterEach
@@ -96,9 +100,9 @@ class FinanceCollectionIntegrationTest {
                     (SELECT id FROM company_accounts WHERE created_by = ?)
                 """, admin.getId());
         jdbc.update("DELETE FROM company_accounts WHERE created_by = ?", admin.getId());
-        jdbc.update("DELETE FROM audit_logs WHERE actor_id IN (?, ?, ?)",
-                admin.getId(), hr.getId(), employee.getId());
-        users.deleteAllById(List.of(admin.getId(), hr.getId(), employee.getId()));
+        jdbc.update("DELETE FROM audit_logs WHERE actor_id IN (?, ?, ?, ?)",
+                admin.getId(), hr.getId(), employee.getId(), projectManager.getId());
+        users.deleteAllById(List.of(admin.getId(), hr.getId(), employee.getId(), projectManager.getId()));
     }
 
     @Test
@@ -121,15 +125,21 @@ class FinanceCollectionIntegrationTest {
         assertThat(finance.summary(LocalDate.parse("2026-12-01"), LocalDate.parse("2026-12-31"),
                 adminPrincipal).net()).isEqualByComparingTo("150.00");
         assertThatThrownBy(() -> finance.accounts(hrPrincipal)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> finance.accounts(employeePrincipal)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> finance.accounts(projectManagerPrincipal)).isInstanceOf(ApiException.class);
         assertThatThrownBy(() -> finance.addTransaction(account.id(), new FinanceTransactionRequest(
                 "INCOME", "Other", "", "", new BigDecimal("1.00"), "Cash", LocalDate.now()
         ), employeePrincipal)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> collection.links(hrPrincipal)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> collection.links(employeePrincipal)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> collection.links(projectManagerPrincipal)).isInstanceOf(ApiException.class);
 
-        var link = collection.createLink(new CollectionLinkRequest("Executive inquiry", "BUSINESS", 24),
+        var link = collection.createLink(new CollectionLinkRequest("Executive inquiry", "BUSINESS", 24, "Rhea Shah"),
                 adminPrincipal);
         assertThat(jdbc.queryForObject("SELECT token_hash FROM collection_links WHERE id = ?",
                 String.class, link.id())).isNotEqualTo(link.token());
         assertThat(collection.publicForm(link.token()).title()).isEqualTo("Executive inquiry");
+        assertThat(collection.publicForm(link.token()).executiveName()).isEqualTo("Rhea Shah");
         var publicResponse = restTemplate.getForEntity(
                 "http://localhost:" + port + "/api/public/collection/" + link.token(),
                 com.sargsoftech.sargcrm.dto.CollectionResponses.PublicForm.class);
@@ -140,6 +150,7 @@ class FinanceCollectionIntegrationTest {
                 "Services", "50000", "Q1", "Please contact our company"
         ), png("site-photo.png"));
         assertThat(submission.customerName()).isEqualTo("Example Contact");
+        assertThat(submission.filledBy()).isEqualTo("Rhea Shah");
         assertThat(submission.file()).isNotNull();
         assertThatThrownBy(() -> collection.submit(link.token(), new CollectionSubmissionRequest(
                 "Another Contact", "", "", "", "", "", "", "", "Duplicate"
@@ -148,9 +159,50 @@ class FinanceCollectionIntegrationTest {
         assertThat(collection.downloadFile(submission.file().id(), adminPrincipal).content())
                 .startsWith(new byte[]{(byte) 0x89, 'P', 'N', 'G'});
         assertThatThrownBy(() -> collection.submissions(hrPrincipal)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> collection.submissions(employeePrincipal)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> collection.submissions(projectManagerPrincipal)).isInstanceOf(ApiException.class);
         assertThatThrownBy(() -> collection.downloadFile(submission.file().id(), hrPrincipal))
                 .isInstanceOf(ApiException.class);
         assertThatThrownBy(() -> collection.publicForm(link.token())).isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void businessAndGpSubmissionsPreserveLegacyDynamicFields() {
+        var websiteLink = collection.createLink(
+                new CollectionLinkRequest("Website inquiry", "BUSINESS", 24, "Rhea Shah"), adminPrincipal);
+        var website = collection.submit(websiteLink.token(), new CollectionSubmissionRequest(
+                "Web contact", "web@example.test", "", "", "Example Co", "", "", "", "",
+                java.util.Map.of("workType", "Website", "websiteType", "e-commerce", "totalAmount", "50000")
+        ), null);
+        assertThat(website.extraFields()).containsEntry("workType", "Website")
+                .containsEntry("websiteType", "e-commerce")
+                .containsEntry("totalAmount", "50000");
+        assertThat(website.filledBy()).isEqualTo("Rhea Shah");
+
+        var gpLink = collection.createLink(
+                new CollectionLinkRequest("GP details", "GP", 24, "Rhea Shah"), adminPrincipal);
+        assertThatThrownBy(() -> collection.submit(gpLink.token(), new CollectionSubmissionRequest(
+                "", "", "", "", "", "", "", "", "", java.util.Map.of()
+        ), null)).isInstanceOf(ApiException.class);
+        assertThat(collection.publicForm(gpLink.token()).category()).isEqualTo("GP");
+
+        var gp = collection.submit(gpLink.token(), new CollectionSubmissionRequest(
+                "", "", "", "", "", "", "", "", "",
+                java.util.Map.of(
+                        "gpName", "Sample Gram Panchayat",
+                        "district", "Pune",
+                        "taluka", "Haveli",
+                        "sarpanchName", "Asha Patil",
+                        "sarpanchMobile", "555-0101",
+                        "y1name", "Water conservation",
+                        "y1status", "Ongoing"
+                )
+        ), null);
+        assertThat(gp.customerName()).isEqualTo("Asha Patil");
+        assertThat(gp.company()).isEqualTo("Sample Gram Panchayat");
+        assertThat(gp.place()).isEqualTo("Haveli, Pune");
+        assertThat(gp.extraFields()).containsEntry("y1name", "Water conservation")
+                .containsEntry("y1status", "Ongoing");
     }
 
     @Test

@@ -301,7 +301,7 @@ export const api = {
     request<FinanceSummary>(`/finance/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, token),
   collectionLinks: (token: string) => request<CollectionLink[]>('/collection/links', token),
   createCollectionLink: (token: string, payload: {
-    title: string; category: CollectionLink['category']; expiresInHours: number;
+    title: string; category: CollectionLink['category']; expiresInHours: number; executiveName: string;
   }) => request<CreatedCollectionLink>('/collection/links', token, {
     method: 'POST', body: JSON.stringify(payload),
   }),
@@ -313,7 +313,7 @@ export const api = {
     request<PublicCollectionForm>(`/public/collection/${encodeURIComponent(token)}`),
   submitCollection: (token: string, payload: {
     customerName: string; email: string; phone: string; place: string; company: string;
-    purpose: string; budget: string; timeline: string; details: string;
+    purpose: string; budget: string; timeline: string; details: string; extraFields: Record<string, string>;
   }, photo?: File) => {
     const form = new FormData();
     form.append('submission', new Blob([JSON.stringify(payload)], { type: 'application/json' }));

@@ -5,6 +5,56 @@ import { useAuth } from '../auth/AuthContext';
 import { StatusState } from '../components/StatusState';
 import type { CollectionLink, CollectionSubmission, CreatedCollectionLink, PublicCollectionForm } from '../types';
 
+type CollectionInputType = 'text' | 'email' | 'tel' | 'date' | 'number';
+type CollectionField = { name: string; label: string; type: CollectionInputType; multiline: boolean };
+
+function collectionFields(specification: string): CollectionField[] {
+  return specification.split('|').map((definition) => {
+    const [name, label, kind = 'text'] = definition.split(':');
+    const inputTypes: Record<string, CollectionInputType> = {
+      email: 'email', tel: 'tel', date: 'date', number: 'number',
+    };
+    return { name, label, type: inputTypes[kind] ?? 'text', multiline: kind === 'area' };
+  });
+}
+
+const websiteFields = collectionFields(
+  'workType:Work type|websiteType:Website type (business / e-commerce / portfolio)|pages:Number of pages|features:Features required:area|techStack:Tech stack / tool kit|domain:Domain (have / need)|hosting:Hosting (have / need)|reference:Reference websites|content:Content and photos given by|totalAmount:Total quoted amount|advance:Advance payment|paymentTerms:Payment terms|amc:Yearly maintenance (AMC)',
+);
+
+const gpSections: { title: string; fields: CollectionField[] }[] = [
+  { title: 'Main details', fields: collectionFields('gpName:GP name|district:District|taluka:Taluka|villages:Villages|pincode:PIN code|sarpanchName:Sarpanch name|sarpanchMobile:Sarpanch mobile:tel|gramsevakName:Gram Sevak name|gramsevakMobile:Gram Sevak mobile:tel') },
+  ...Array.from({ length: 15 }, (_, index) => {
+    const number = index + 1;
+    return {
+      title: `Yojana ${number}`,
+      fields: collectionFields(`y${number}name:Yojana name|y${number}status:Status (completed / ongoing / planned)|y${number}year:Year|y${number}amount:Amount|y${number}people:Beneficiaries|y${number}info:Details:area`),
+    };
+  }),
+  { title: 'Development works', fields: collectionFields('worksDone:Completed works:area|worksOngoing:Ongoing works:area|worksPlanned:Planned works:area') },
+  { title: 'Members and staff', fields: collectionFields('upSarpanchName:Up-Sarpanch name|upSarpanchMobile:Up-Sarpanch mobile:tel|members:Members (name, ward, mobile):area|staff:Staff (name, post, mobile):area|operatorName:Computer operator|operatorMobile:Operator mobile:tel|termEnd:Term ends on:date') },
+  { title: 'Village information', fields: collectionFields('population:Population:number|male:Male:number|female:Female:number|households:Households:number|voters:Voters:number|wards:Wards:number|area:Area (hectare)|history:About / history of village:area|places:Temples and important places:area') },
+  { title: 'Facilities', fields: collectionFields('schools:Schools|anganwadi:Anganwadi|health:Health centre|water:Water supply|toilets:Toilets|streetLights:Street lights|roads:Roads|drainage:Drainage|waste:Waste management|electricity:Electricity|transport:Transport') },
+  { title: 'Tax and income', fields: collectionFields('houseTax:House tax:number|waterTax:Water tax:number|taxRecovery:Tax recovery %|annualIncome:Annual income:number|grants:Grants received:area') },
+  { title: 'Notices, gallery and services', fields: collectionFields('notices:Notices / news:area|events:Events / Gram Sabha:area|photos:Photos available (what, with whom):area|certificates:Certificates / online services:area|complaints:Complaint system needed?|emergency:Important phone numbers:area') },
+  { title: 'Website and digital', fields: collectionFields('hasWebsite:Has website?|websiteUrl:Website address|officeEmail:Office email:email|language:Website language|currentSoftware:Software in use|computers:Computers|internet:Internet|requirement:What do they need?:area') },
+  { title: 'Sales visit', fields: collectionFields('visitDate:Visit date:date|personMet:Person met|interest:Interest level|quotedPrice:Quoted price|advance:Advance amount|followUp:Follow up date:date|remarks:Remarks:area') },
+];
+
+function DynamicFields({ fields }: { fields: CollectionField[] }) {
+  return <>{fields.map((field) => <label key={field.name}>{field.label}
+    {field.multiline
+      ? <textarea name={field.name} data-extra-field maxLength={1000} rows={3} />
+      : <input name={field.name} data-extra-field type={field.type} maxLength={1000} />}
+  </label>)}</>;
+}
+
+function fieldLabel(name: string): string {
+  return [...websiteFields, ...gpSections.flatMap((section) => section.fields)]
+    .find((field) => field.name === name)?.label
+    ?? name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (letter) => letter.toUpperCase());
+}
+
 export function CollectionPage() {
   const { token } = useAuth();
   const [links, setLinks] = useState<CollectionLink[]>([]);
@@ -37,6 +87,7 @@ export function CollectionPage() {
         title: String(form.get('title')),
         category: String(form.get('category')) as CollectionLink['category'],
         expiresInHours: Number(form.get('expiresInHours')),
+        executiveName: String(form.get('executiveName') ?? ''),
       });
       setNewLink(created);
       formElement.reset();
@@ -86,6 +137,7 @@ export function CollectionPage() {
         <option value="BUSINESS">Business</option><option value="GP">GP</option><option value="OTHER">Other</option>
       </select></label>
       <label>Expires in hours<input name="expiresInHours" type="number" min="1" max="720" defaultValue="72" required /></label>
+      <label>Executive name<input name="executiveName" maxLength={250} placeholder="Executive attribution (optional)" /></label>
       <button className="button button-primary" type="submit">Generate secure link</button>
     </form>
     {newLink && <section className="panel">
@@ -95,8 +147,8 @@ export function CollectionPage() {
     </section>}
     <section className="panel"><h2>Issued links</h2>
       {links.length === 0 ? <p className="muted">No collection links have been issued.</p> : <div className="table-scroll"><table className="data-table">
-        <thead><tr><th>Title</th><th>Category</th><th>Created</th><th>Expires</th><th>Status</th><th>Action</th></tr></thead>
-        <tbody>{links.map((link) => <tr key={link.id}><td>{link.title}</td><td>{link.category}</td>
+        <thead><tr><th>Title</th><th>Category</th><th>Executive</th><th>Created</th><th>Expires</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody>{links.map((link) => <tr key={link.id}><td>{link.title}</td><td>{link.category}</td><td>{link.executiveName || '—'}</td>
           <td>{new Date(link.createdAt).toLocaleString()}</td><td>{new Date(link.expiresAt).toLocaleString()}</td>
           <td>{link.usedAt ? `Used ${new Date(link.usedAt).toLocaleString()}`
             : link.revokedAt ? `Revoked ${new Date(link.revokedAt).toLocaleString()}`
@@ -114,6 +166,10 @@ export function CollectionPage() {
             <p>{submission.email} · {submission.phone} · {submission.place}</p>
             <p>{submission.details}</p>
             <small>{submission.purpose} · Budget: {submission.budget || '—'} · Timeline: {submission.timeline || '—'}</small>
+            <p><small>Filled by: {submission.filledBy || 'Form link'}</small></p>
+            {Object.entries(submission.extraFields ?? {}).map(([name, value]) => <p key={name}>
+              <strong>{fieldLabel(name)}:</strong> {value}
+            </p>)}
           </div>
           {submission.file && <button className="button button-secondary" type="button"
             onClick={() => void download(submission.file!.id, submission.file!.originalFilename)}>
@@ -144,10 +200,14 @@ export function PublicCollectionPage() {
     const formElement = event.currentTarget;
     const values = new FormData(formElement);
     const photo = formElement.querySelector<HTMLInputElement>('input[name="photo"]')?.files?.[0];
+    const extraFields = Object.fromEntries(Array.from(
+      formElement.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-extra-field]'),
+      (field) => [field.name, field.value],
+    ));
     setSubmitting(true);
     try {
       await api.submitCollection(token, {
-        customerName: String(values.get('customerName')),
+        customerName: String(values.get('customerName') ?? ''),
         email: String(values.get('email') ?? ''),
         phone: String(values.get('phone') ?? ''),
         place: String(values.get('place') ?? ''),
@@ -155,7 +215,8 @@ export function PublicCollectionPage() {
         purpose: String(values.get('purpose') ?? ''),
         budget: String(values.get('budget') ?? ''),
         timeline: String(values.get('timeline') ?? ''),
-        details: String(values.get('details')),
+        details: String(values.get('details') ?? ''),
+        extraFields,
       }, photo);
       setSubmitted(true);
     } catch (cause) {
@@ -172,17 +233,26 @@ export function PublicCollectionPage() {
   return <main className="auth-page"><section className="auth-card public-collection-form">
     <p className="eyebrow">{form?.category} collection</p><h1>{form?.title}</h1>
     <p className="muted">This one-time link expires {form && new Date(form.expiresAt).toLocaleString()}.</p>
+    {form?.executiveName && <p className="muted">Executive: {form.executiveName}</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
     <form className="auth-form" onSubmit={(event) => void submit(event)}>
-      <label>Contact name<input name="customerName" required maxLength={180} /></label>
-      <label>Email<input type="email" name="email" maxLength={254} /></label>
-      <label>Phone<input name="phone" maxLength={40} /></label>
-      <label>Location<input name="place" maxLength={180} /></label>
-      <label>Company<input name="company" maxLength={180} /></label>
-      <label>Purpose<input name="purpose" maxLength={180} /></label>
-      <label>Budget<input name="budget" maxLength={100} /></label>
-      <label>Timeline<input name="timeline" maxLength={100} /></label>
-      <label>Details<textarea name="details" required maxLength={3000} rows={4} /></label>
+      {form?.category === 'GP' ? <div className="page-stack">
+        {gpSections.map((section, index) => <details key={section.title} open={index === 0}>
+          <summary>{section.title}</summary>
+          <div className="auth-form"><DynamicFields fields={section.fields} /></div>
+        </details>)}
+      </div> : <>
+        <label>Contact name<input name="customerName" required maxLength={180} /></label>
+        <label>Email<input type="email" name="email" maxLength={254} /></label>
+        <label>Phone<input name="phone" maxLength={40} /></label>
+        <label>Location<input name="place" maxLength={180} /></label>
+        <label>Company<input name="company" maxLength={180} /></label>
+        <label>Purpose<input name="purpose" maxLength={180} /></label>
+        <label>Budget<input name="budget" maxLength={100} /></label>
+        <label>Timeline<input name="timeline" maxLength={100} /></label>
+        <label>Details<textarea name="details" maxLength={3000} rows={4} /></label>
+        <DynamicFields fields={websiteFields} />
+      </>}
       <label>Photo (optional)<input type="file" name="photo" accept="image/png,image/jpeg" /></label>
       <button type="submit" className="button button-primary" disabled={submitting}>{submitting ? 'Submitting…' : 'Submit information'}</button>
     </form>

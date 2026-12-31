@@ -80,16 +80,23 @@
 
 - **Implemented:** messaging supports colleague search, sender role/name/avatar, Kolkata-localized dates, and emoji insertion; leave submissions notify active approvers. The floating Messages control supports remembered drag positioning, and the shared shell/status styling adds sticky-header spacing, compact loading, and messaging layout improvements.
 - **Tested:** `CommunicationIntegrationTest` and `LeaveIntegrationTest` passed (13 tests) against isolated `sargcrm_test`; authenticated-request retry tests passed (4 cases); frontend typecheck, lint, and production build passed. Lint retains the existing AuthContext Fast Refresh warning. `git diff --check` passed; the running backend health endpoint returned UP and the frontend returned HTTP 200.
-- **Remaining:** Batch 5 and final acceptance checks. Team Leader is not included in role testing.
+- **Remaining:** No more fix-plan batches; final Batch 5 verification is recorded below. Team Leader is not included in role testing.
 
 ### Batch 3 — D1–D9: Done
 
 - **Implemented:** added a WFO/WFH choice to check-in and persisted it for each attendance session using new Flyway migration V14; pre-existing sessions migrate to WFO. The selected mode survives automatic overtime-to-regular splits and is included in personal history, current-session summaries, overtime reviews, Admin/HR attendance views, and CSV exports. Existing Admin/HR team-view restrictions remain enforced.
 - **Tested:** `AttendanceIntegrationTest` passed (8 tests), including WFH persistence through history, team view, and an automatic split; the focused attendance authorization/API test passed for Employee, HR, Admin, and Project Manager, confirming each can see their own mode while only Admin/HR can access team attendance. Frontend typecheck, lint, production build, authenticated retry tests (4 cases), and `git diff --check` passed. Lint retains the existing AuthContext Fast Refresh warning. The running backend health endpoint returned UP and the frontend returned HTTP 200.
-- **Remaining:** Batch 5 and final acceptance checks; Team Leader is not included in role testing.
+- **Remaining:** No more fix-plan batches; final Batch 5 verification is recorded below. Team Leader is not included in role testing.
 
 ### Batch 4 — P1–P7: Done
 
 - **Implemented:** employees can view/update their own phone and date of birth; Admin/HR can manage department, designation, and joining date, with HR limited to Employee profiles. Added private profile document upload/list/download, role-scoped access, audited profile changes/uploads, and a Users-page link to profile management. Added Flyway V15; no existing migration was edited.
 - **Tested:** `EmployeeProfileIntegrationTest` passed (2 tests), covering self-edit restrictions, HR-managed fields, profile privacy, and private document upload/download for the owner and HR while denying another employee. V15 applied successfully to isolated `sargcrm_test`. Frontend typecheck, lint, and production build passed; lint retains the existing AuthContext Fast Refresh warning. `git diff --check` passed.
-- **Remaining:** Batch 5 and final acceptance checks; Team Leader is not included in role testing.
+- **Remaining:** No more fix-plan batches; final Batch 5 verification is recorded below. Team Leader is not included in role testing.
+
+### Batch 5 — E1–E6, V1: Done
+
+- **Implemented:** preserved the hashed, expiring, single-use public collection link and Admin-only finance/submission access. Added optional executive attribution to links and submissions, storage/return of validated dynamic fields, and the legacy GP data sections (including Yojana 1–15) plus Business/Other website fields. Empty GP submissions are rejected without consuming the link. Added Flyway V16 and updated API notes.
+- **Tested:** `FinanceCollectionIntegrationTest` passed (3 tests), including dynamic Business/GP submissions, persisted executive attribution, empty-GP rejection, and Admin success with Employee/HR/Project Manager denials for finance/collection access. V16 applied successfully on isolated `sargcrm_test`. Frontend typecheck, lint, and production build passed; lint reports the existing AuthContext Fast Refresh warning. Full `mvn verify` was also attempted: the changed collection tests and 28 other tests passed, but 18 Authentication/Attendance test setups errored while deleting users referenced by existing attendance-session/notification rows in the shared test schema. The application schema was not used.
+- **Requirements source note:** the requested Fix Plan PDF was not available in the workspace; these E/V changes follow the requested batch and the existing legacy collection field definitions inspected in `legacy/`.
+- **Remaining:** No remaining fix-plan batches. Team Leader was not tested, per the requested role scope.

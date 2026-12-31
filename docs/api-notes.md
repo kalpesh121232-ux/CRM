@@ -130,7 +130,7 @@ Anonymous complaints do not return the submitter identity, including in the Admi
 | GET/POST | `/api/finance/accounts` | Admin; list or create a company account |
 | GET/POST | `/api/finance/accounts/{accountId}/transactions` | Admin; view up to 500 recent ledger entries or append an income/expense |
 | GET | `/api/finance/summary?from=YYYY-MM-DD&to=YYYY-MM-DD` | Admin; date range is limited to two years |
-| GET/POST | `/api/collection/links` | Admin; view issued links or create a one-time link with a 1–720 hour expiry |
+| GET/POST | `/api/collection/links` | Admin; view issued links or create a one-time link with a 1–720 hour expiry and optional `executiveName` attribution |
 | DELETE | `/api/collection/links/{linkId}` | Admin; revoke an active, unused link |
 | GET | `/api/collection/submissions` | Admin; latest 500 submissions |
 | GET | `/api/collection/files/{fileId}` | Admin; private photo download |
@@ -138,5 +138,7 @@ Anonymous complaints do not return the submitter identity, including in the Admi
 | POST | `/api/public/collection/{token}` | Public; consumes the link and accepts one submission with an optional PNG/JPEG photo |
 
 Finance transactions are append-only. Account balances are computed from the opening balance and ledger entries; each finance write is audited. Collection links use 256-bit random tokens, store only a SHA-256 token hash, and are atomically consumed by the first accepted submission. Admins can revoke an unused link; raw tokens are returned only when a link is created. Collection photos are signature-checked, limited to 5 MB, and stored privately outside the web root.
+
+The public form displays the optional executive attribution. Business/Other submissions include the standard contact fields and accept additional named `extraFields`; GP submissions accept the legacy GP, village, staff, scheme (Yojana 1–15), development, facility, tax, digital, and visit fields as optional `extraFields`. Each extra-field name is 1–40 alphanumeric characters, each value is at most 1,000 characters, and a submission may contain at most 250 fields (60 KB of serialized data). Empty GP forms are rejected without consuming their link. Accepted records retain the executive as `filledBy`, and admins can inspect all extra values from the collection submissions view.
 
 Database changes belong in versioned Flyway migrations under `backend/src/main/resources/db/migration`. Never use Hibernate schema generation to update the database.
