@@ -121,7 +121,8 @@ public class CommunicationService {
                 WHERE r.user_id = ? AND m.conversation_id = ?
                 """, actor.id(), conversationId);
         return jdbc.query("""
-                SELECT m.id, m.conversation_id, m.sender_id, u.display_name, m.body, m.sent_at,
+                SELECT m.id, m.conversation_id, m.sender_id, u.display_name, u.role AS sender_role,
+                       m.body, m.sent_at,
                        r.delivered_at, r.read_at, a.id AS attachment_id,
                        a.original_filename, a.content_type AS attachment_type
                 FROM messages m
@@ -132,7 +133,8 @@ public class CommunicationService {
                 ORDER BY m.sent_at
                 """, (rs, row) -> new CommunicationResponses.Message(
                 rs.getString("id"), rs.getString("conversation_id"), rs.getString("sender_id"),
-                rs.getString("display_name"), rs.getString("body"), instant(rs.getTimestamp("sent_at")),
+                rs.getString("display_name"), rs.getString("sender_role"), rs.getString("body"),
+                instant(rs.getTimestamp("sent_at")),
                 instant(rs.getTimestamp("delivered_at")), instant(rs.getTimestamp("read_at")),
                 rs.getString("attachment_id"), rs.getString("original_filename"), rs.getString("attachment_type")
         ), actor.id(), conversationId);
@@ -176,14 +178,16 @@ public class CommunicationService {
                 FROM conversation_members WHERE conversation_id = ? AND user_id <> ?
                 """, cleanBody, conversationId, actor.id());
         CommunicationResponses.Message message = jdbc.queryForObject("""
-                SELECT m.id, m.conversation_id, m.sender_id, u.display_name, m.body, m.sent_at,
+                SELECT m.id, m.conversation_id, m.sender_id, u.display_name, u.role AS sender_role,
+                       m.body, m.sent_at,
                        NULL AS delivered_at, NULL AS read_at, a.id AS attachment_id,
                        a.original_filename, a.content_type AS attachment_type
                 FROM messages m JOIN users u ON u.id = m.sender_id
                 LEFT JOIN message_attachments a ON a.message_id = m.id WHERE m.id = ?
                 """, (rs, row) -> new CommunicationResponses.Message(
                 rs.getString("id"), rs.getString("conversation_id"), rs.getString("sender_id"),
-                rs.getString("display_name"), rs.getString("body"), instant(rs.getTimestamp("sent_at")),
+                rs.getString("display_name"), rs.getString("sender_role"), rs.getString("body"),
+                instant(rs.getTimestamp("sent_at")),
                 null, null, rs.getString("attachment_id"), rs.getString("original_filename"),
                 rs.getString("attachment_type")
         ), messageId);

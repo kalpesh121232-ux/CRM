@@ -162,6 +162,7 @@ export interface ChatMessage {
   conversationId: string;
   senderId: string;
   senderName: string;
+  senderRole: Role;
   body: string;
   sentAt: string;
   deliveredAt: string | null;

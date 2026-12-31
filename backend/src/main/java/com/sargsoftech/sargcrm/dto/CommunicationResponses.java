@@ -12,6 +12,7 @@ public final class CommunicationResponses {
     }
 
     public record Message(String id, String conversationId, String senderId, String senderName,
+                          String senderRole,
                           String body, Instant sentAt, Instant deliveredAt, Instant readAt,
                           String attachmentId, String attachmentName, String attachmentType) {
     }

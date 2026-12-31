@@ -127,6 +127,8 @@ class LeaveIntegrationTest {
                 employeePrincipal
         );
         assertThat(application.status()).isEqualTo(LeaveStatus.PENDING);
+        assertThat(communication.notifications(hrPrincipal))
+                .anySatisfy(notification -> assertThat(notification.title()).isEqualTo("New leave request"));
 
         var pendingBalance = leave.balances(employeePrincipal, null, 2025).stream()
                 .filter(balance -> balance.leaveType() == LeaveType.PAID)

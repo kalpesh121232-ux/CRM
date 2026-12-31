@@ -155,6 +155,22 @@ public class LeaveService {
             ));
         }
         auditService.record(applicant.getId(), "LEAVE_REQUEST_CREATED", "leave_request", saved.getId());
+        List<UserRole> approverRoles = switch (applicant.getRole()) {
+            case HR -> List.of(UserRole.ADMIN);
+            case EMPLOYEE, PROJECT_MANAGER, TEAM_LEADER -> List.of(UserRole.HR);
+            case ADMIN -> List.of();
+        };
+        if (!approverRoles.isEmpty()) {
+            users.findAllByRoleInAndActiveTrue(approverRoles).stream()
+                    .filter(approver -> !approver.getId().equals(applicant.getId()))
+                    .forEach(approver -> communication.notifyUser(
+                            approver.getId(),
+                            "LEAVE",
+                            "New leave request",
+                            applicant.getDisplayName() + " submitted a leave request.",
+                            "/leave?approvals=pending"
+                    ));
+        }
         return toResponse(saved);
     }
 

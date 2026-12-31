@@ -1,10 +1,36 @@
 import { Bell, LogOut, Menu, MessageSquare } from 'lucide-react';
 import { Client } from '@stomp/stompjs';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api, webSocketUrl } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { Sidebar } from './Sidebar';
+import './AppShell.css';
+
+interface FloatingPosition {
+  right: number;
+  bottom: number;
+}
+
+const floatingPositionKey = 'sargcrm:floating-message-position';
+
+function readFloatingPosition(): FloatingPosition | null {
+  const stored = localStorage.getItem(floatingPositionKey);
+  if (!stored) return null;
+  try {
+    const parsed: unknown = JSON.parse(stored);
+    if (typeof parsed === 'object' && parsed !== null
+      && 'right' in parsed && typeof parsed.right === 'number' && Number.isFinite(parsed.right)
+      && 'bottom' in parsed && typeof parsed.bottom === 'number' && Number.isFinite(parsed.bottom)) {
+      return { right: Math.max(8, parsed.right), bottom: Math.max(8, parsed.bottom) };
+    }
+  } catch {
+    localStorage.removeItem(floatingPositionKey);
+    return null;
+  }
+  localStorage.removeItem(floatingPositionKey);
+  return null;
+}
 
 function pageTitle(pathname: string): string {
   if (pathname === '/') return 'Dashboard';
@@ -22,6 +48,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [unread, setUnread] = useState({ messages: 0, notifications: 0 });
   const [unreadError, setUnreadError] = useState('');
+  const [floatingPosition, setFloatingPosition] = useState<FloatingPosition | null>(readFloatingPosition);
+  const floatingPositionRef = useRef(floatingPosition);
+  const dragTimer = useRef<number | null>(null);
+  const pointerStart = useRef<{
+    x: number;
+    y: number;
+    pointerId: number;
+    element: HTMLAnchorElement;
+  } | null>(null);
+  const dragging = useRef(false);
+  const suppressClick = useRef(false);
 
   const refreshUnread = useCallback(async () => {
     if (!token) return;
@@ -53,6 +90,57 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const today = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date());
 
+  function clearDragTimer() {
+    if (dragTimer.current !== null) {
+      window.clearTimeout(dragTimer.current);
+      dragTimer.current = null;
+    }
+  }
+
+  function startFloatingDrag(event: ReactPointerEvent<HTMLAnchorElement>) {
+    if ((event.pointerType === 'mouse' && event.button !== 0) || !event.isPrimary) return;
+    pointerStart.current = {
+      x: event.clientX,
+      y: event.clientY,
+      pointerId: event.pointerId,
+      element: event.currentTarget,
+    };
+    const start = pointerStart.current;
+    dragTimer.current = window.setTimeout(() => {
+      dragging.current = true;
+      start.element.setPointerCapture(start.pointerId);
+    }, 350);
+  }
+
+  function moveFloatingDrag(event: ReactPointerEvent<HTMLAnchorElement>) {
+    const start = pointerStart.current;
+    if (!start) return;
+    if (!dragging.current) {
+      if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) clearDragTimer();
+      return;
+    }
+    event.preventDefault();
+    const rect = event.currentTarget.getBoundingClientRect();
+    const next = {
+      right: Math.max(8, Math.min(window.innerWidth - rect.width - 8, window.innerWidth - event.clientX - rect.width / 2)),
+      bottom: Math.max(8, Math.min(window.innerHeight - rect.height - 8, window.innerHeight - event.clientY - rect.height / 2)),
+    };
+    floatingPositionRef.current = next;
+    setFloatingPosition(next);
+  }
+
+  function endFloatingDrag() {
+    clearDragTimer();
+    if (dragging.current) {
+      if (floatingPositionRef.current) {
+        localStorage.setItem(floatingPositionKey, JSON.stringify(floatingPositionRef.current));
+      }
+      suppressClick.current = true;
+    }
+    dragging.current = false;
+    pointerStart.current = null;
+  }
+
   return (
     <div className="app-shell">
       <Sidebar role={user?.role ?? 'EMPLOYEE'} collapsed={collapsed} onToggle={() => setCollapsed((value) => !value)} onClose={() => setMobileOpen(false)} />
@@ -81,7 +169,24 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <div className="page-content">{children}</div>
-        <Link to="/messages" className="floating-message"><MessageSquare size={16} /> Messages{unread.messages > 0 && <b>{unread.messages > 99 ? '99+' : unread.messages}</b>}</Link>
+        <Link
+          to="/messages"
+          className={`floating-message${dragging.current ? ' floating-message-dragging' : ''}`}
+          style={{ right: floatingPosition?.right ?? 26, bottom: floatingPosition?.bottom ?? 24 }}
+          onPointerDown={startFloatingDrag}
+          onPointerMove={moveFloatingDrag}
+          onPointerUp={endFloatingDrag}
+          onPointerCancel={endFloatingDrag}
+          onClick={(event) => {
+            if (suppressClick.current) {
+              event.preventDefault();
+              suppressClick.current = false;
+            }
+          }}
+          aria-label="Open Messages; long press and drag to move"
+        >
+          <MessageSquare size={16} /> Messages{unread.messages > 0 && <b>{unread.messages > 99 ? '99+' : unread.messages}</b>}
+        </Link>
       </main>
     </div>
   );

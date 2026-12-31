@@ -75,3 +75,9 @@
 - **Permissions verified:** Admin create/reset, HR employee-detail editing without role/status changes, HR denial for Admin edits, feed read/write roles, and PM task scope without a team leader passed API integration checks. Team Leader was not included in these role checks.
 - **Database safety incident:** Earlier integration runs used the configured application database. Authentication test setup deleted rows from audit, login, refresh-token, password-reset, employee-profile, and conversation-membership tables before failing on an existing leave-balance foreign key. Leave test setup also clears leave attachments, requests, and balances globally. Conversation memberships were reconstructed; the other deleted application rows cannot be confirmed or restored without a backup. Do not run destructive integration tests against the application schema; subsequent tests use `sargcrm_test`.
 - **Remaining:** Batch 4/P1 will add the extended HR-managed employee profile details and private documents. No Team Leader testing is claimed.
+
+### Batch 2 — U1–U8, M1–M5: Done
+
+- **Implemented:** messaging supports colleague search, sender role/name/avatar, Kolkata-localized dates, and emoji insertion; leave submissions notify active approvers. The floating Messages control supports remembered drag positioning, and the shared shell/status styling adds sticky-header spacing, compact loading, and messaging layout improvements.
+- **Tested:** `CommunicationIntegrationTest` and `LeaveIntegrationTest` passed (13 tests) against isolated `sargcrm_test`; authenticated-request retry tests passed (4 cases); frontend typecheck, lint, and production build passed. Lint retains the existing AuthContext Fast Refresh warning. `git diff --check` passed; the running backend health endpoint returned UP and the frontend returned HTTP 200.
+- **Remaining:** Batches 3–5 and the final Employee, HR, Admin, and Project Manager role checks. Team Leader is not included in role testing.

@@ -13,9 +13,10 @@ export function MessagesPage() {
   const [selectedId, setSelectedId] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [body, setBody] = useState('');
+  const [userSearch, setUserSearch] = useState('');
+  const [emojiOpen, setEmojiOpen] = useState(false);
   const [attachment, setAttachment] = useState<File | null>(null);
   const attachmentInput = useRef<HTMLInputElement>(null);
-  const [recipientId, setRecipientId] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [socketConnected, setSocketConnected] = useState(false);
@@ -26,6 +27,12 @@ export function MessagesPage() {
     () => conversations.find((conversation) => conversation.id === selectedId) ?? null,
     [conversations, selectedId],
   );
+  const matchingUsers = useMemo(() => {
+    const query = userSearch.trim().toLowerCase();
+    if (!query) return [];
+    return directory.filter((person) =>
+      `${person.displayName} ${person.role.replace(/_/g, ' ')}`.toLowerCase().includes(query));
+  }, [directory, userSearch]);
 
   const loadConversations = useCallback(async () => {
     if (!token) return;
@@ -92,14 +99,14 @@ export function MessagesPage() {
     };
   }, [token, loadConversations, loadMessages]);
 
-  async function startPrivateConversation() {
-    if (!token || !recipientId) return;
+  async function startPrivateConversation(recipientId: string) {
+    if (!token) return;
     setError('');
     try {
       const conversation = await api.openConversation(token, recipientId);
       await loadConversations();
       setSelectedId(conversation.id);
-      setRecipientId('');
+      setUserSearch('');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Conversation could not be opened');
     }
@@ -147,19 +154,21 @@ export function MessagesPage() {
           <h1>Messages</h1>
           <p className="muted">{socketConnected ? 'Live updates connected' : 'Reconnecting to live updates…'}</p>
         </div>
-        <div className="message-new">
-          <select aria-label="Start a private conversation" value={recipientId} onChange={(event) => setRecipientId(event.target.value)}>
-            <option value="">Choose a colleague</option>
-            {directory.map((person) => <option key={person.id} value={person.id}>{person.displayName}</option>)}
-          </select>
-          <button type="button" className="button button-secondary" disabled={!recipientId} onClick={() => void startPrivateConversation()}>
-            Start private chat
-          </button>
-        </div>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       <section className="messages-layout">
         <aside className="messages-list panel" aria-label="Conversations">
+          <label className="message-search">Search people
+            <input value={userSearch} onChange={(event) => setUserSearch(event.target.value)}
+              placeholder="Name or role" aria-label="Search people" />
+          </label>
+          {userSearch.trim() && <div className="message-directory-results">
+            {matchingUsers.length === 0 ? <small>No matching people.</small> : matchingUsers.map((person) => (
+              <button type="button" key={person.id} onClick={() => void startPrivateConversation(person.id)}>
+                <span>{person.displayName}</span><small>{person.role.replace(/_/g, ' ')}</small>
+              </button>
+            ))}
+          </div>}
           <h2>Conversations</h2>
           {conversations.map((conversation) => (
             <button
@@ -179,17 +188,29 @@ export function MessagesPage() {
           <div className="message-history" aria-live="polite">
             {messages.map((message, index) => {
               const previous = messages[index - 1];
-              const day = new Date(message.sentAt).toLocaleDateString();
-              const previousDay = previous ? new Date(previous.sentAt).toLocaleDateString() : '';
+              const day = new Intl.DateTimeFormat('en-IN', {
+                timeZone: 'Asia/Kolkata', dateStyle: 'medium',
+              }).format(new Date(message.sentAt));
+              const previousDay = previous ? new Intl.DateTimeFormat('en-IN', {
+                timeZone: 'Asia/Kolkata', dateStyle: 'medium',
+              }).format(new Date(previous.sentAt)) : '';
+              const ownMessage = message.senderId === user?.id;
+              const senderName = ownMessage ? 'You' : message.senderName;
+              const senderRole = ownMessage ? user?.role : message.senderRole;
               return (
                 <div key={message.id}>
                   {day !== previousDay && <p className="message-day">{day}</p>}
-                  <article className={`chat-message${message.senderId === user?.id ? ' chat-message-own' : ''}`}>
-                    <strong>{message.senderId === user?.id ? 'You' : message.senderName}</strong>
+                  <article className={`chat-message${ownMessage ? ' chat-message-own' : ''}`}>
+                    <div className="chat-sender">
+                      <span className="message-avatar">{senderName.slice(0, 2).toUpperCase()}</span>
+                      <div><strong>{senderName}</strong><small>{senderRole?.replace(/_/g, ' ')}</small></div>
+                    </div>
                     <p>{message.body}</p>
                     {message.attachmentId && <button type="button" className="attachment-link" onClick={() => void downloadAttachment(message)}><Paperclip size={13} /> {message.attachmentName}</button>}
-                    <small>{new Date(message.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      {message.senderId === user?.id && (message.readAt ? ' · Read' : message.deliveredAt ? ' · Delivered' : ' · Sent')}
+                    <small>{new Intl.DateTimeFormat('en-IN', {
+                      timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit',
+                    }).format(new Date(message.sentAt))}
+                      {ownMessage && (message.readAt ? ' · Read' : message.deliveredAt ? ' · Delivered' : ' · Sent')}
                     </small>
                   </article>
                 </div>
@@ -197,6 +218,16 @@ export function MessagesPage() {
             })}
           </div>
           <form className="message-compose" onSubmit={(event) => void send(event)}>
+            <div className="emoji-picker">
+              <button type="button" className="emoji-toggle" aria-label="Choose an emoji"
+                aria-expanded={emojiOpen} onClick={() => setEmojiOpen((value) => !value)}>☺</button>
+              {emojiOpen && <div className="emoji-options" aria-label="Emoji picker">
+                {['😀', '😂', '👍', '❤️', '🎉', '🙏', '🤝', '😊'].map((emoji) => (
+                  <button type="button" key={emoji} aria-label={`Add ${emoji}`}
+                    onClick={() => { setBody((value) => value + emoji); setEmojiOpen(false); }}>{emoji}</button>
+                ))}
+              </div>}
+            </div>
             <input aria-label="Message" value={body} maxLength={4000} onChange={(event) => setBody(event.target.value)} placeholder="Write a message…" disabled={!selectedId} />
             <label className="attachment-picker" title="Attach an image or PDF/Office file">
               <Paperclip size={16} />

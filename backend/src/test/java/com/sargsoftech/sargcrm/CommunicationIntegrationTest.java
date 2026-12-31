@@ -140,6 +140,7 @@ class CommunicationIntegrationTest {
 
         var received = communication.messages(conversation.id(), secondPrincipal);
         assertThat(received).hasSize(1);
+        assertThat(received.getFirst().senderRole()).isEqualTo(first.getRole().name());
         assertThat(received.getFirst().deliveredAt()).isNotNull();
         communication.markRead(sent.id(), secondPrincipal);
 
